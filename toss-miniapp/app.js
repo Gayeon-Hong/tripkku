@@ -187,6 +187,9 @@ function inferDayCountryCode(row, fallbackCode){
 function withInfo(t){const i=t?.data?.meta?.info;if(!i)return t;if(i.title)t.title=i.title;if(i.destination)t.destination=i.destination;if(dateRE.test(i.start||''))t.start_date=i.start;if(dateRE.test(i.end||''))t.end_date=i.end;
  const c=t.data.meta.countries?.[0];if(c&&BY_COUNTRY[c])t.country_code=c;return t;}
 function tripDates(){return daysBetween(trip?.start_date||'',trip?.end_date||'');}
+// 여행 중이면 일정을 열 때 오늘(이 기기 날짜) 일차를 바로 보여 준다. 여행 전·후면 null → 첫날
+function todayInTrip(){const n=new Date(),t=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;return tripDates().includes(t)?t:null;}
+let scrollDayTab=false;
 function activeDoc(){return trip?.data||{};}
 // 영상 저장 쿠폰(서버가 관리). 서버 함수가 아직 없으면(SQL 실행 전) 막지 않는다.
 const couponMissing=e=>e&&(e.code==='PGRST202'||/could not find the function|does not exist/i.test(e.message||''));
@@ -465,7 +468,7 @@ async function openTrip(id){if(!user)return;status('여행 데이터 불러오�
   subscription=client.channel('tripkku-next-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'tripkku_trips'},evt=>{
    if(evt.new?.id===trip?.id&&evt.new.revision>revision)void refreshTripFromCloud();}).subscribe();}
  if(!trip)throw new Error('여행을 찾을 수 없습니다.');normalizeDoc(trip.data);revision=trip.revision||0;
- withInfo(trip);activeDate=tripDates()[0]||'';window.tripkkuSetTravelCurrency?.(countryInfo(trip.country_code)?.currency||'USD');activeTab='schedule';pendingPlan=null;pendingChatActions=[];chatHistory=[];selectedBookingFile=null;bookingPendingForEvent=null;showScreen('trip');renderAll();chooseTab('schedule');
+ withInfo(trip);activeDate=todayInTrip()||tripDates()[0]||'';scrollDayTab=true;window.tripkkuSetTravelCurrency?.(countryInfo(trip.country_code)?.currency||'USD');activeTab='schedule';pendingPlan=null;pendingChatActions=[];chatHistory=[];selectedBookingFile=null;bookingPendingForEvent=null;showScreen('trip');renderAll();chooseTab('schedule');
  localStorage.setItem('tripkku-next-last-trip',id);markOpened(id);window.scrollTo({top:0,behavior:'auto'});status(DEMO?'체험 모드':'친구와 저장 연결됨 ✓');
  }catch(e){toast('여행 열기 실패: '+e.message);showScreen('home');}}
 async function refreshTripFromCloud(){if(!trip||DEMO)return;
@@ -627,6 +630,7 @@ function activeDayEvents(day){
 function renderSchedule(){const dates=tripDates();if(!dates.includes(activeDate))activeDate=dates[0];
  $('dayTabs').innerHTML=dates.map((date,i)=>{const row=activeDoc().days.find(d=>d.date===date);const dayCode=inferDayCountryCode(row,tripCountryCode());const flagHtml=renderCountryFlag(dayCode,countryInfo(dayCode).flag);return `<button data-day="${date}" class="${date===activeDate?'active':''}">${flagHtml} ${esc(fmtDate(date))}<br><small>${i+1}일 차</small></button>`;}).join('');
  $('dayTabs').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{activeDate=b.dataset.day;renderSchedule();renderTranslatorConfig();renderIntro();}));
+ if(scrollDayTab){scrollDayTab=false;const a=$('dayTabs').querySelector('button.active');if(a)requestAnimationFrame(()=>a.scrollIntoView({block:'nearest',inline:'center'}));} // 오늘 일차 탭이 화면에 보이게
  const day=activeDoc().days.find(d=>d.date===activeDate);
  const planArea=$('planPickerArea');
  if(planArea){
