@@ -407,7 +407,7 @@ function lightString(a, b, sag = 1, n = 14) {
 }
 
 // ---------- 공통 소품 ----------
-function stall(x, z, rotY, roof = 0xb8323a, kind = 'stall') {
+function stall(x, z, rotY, roof = 0xb8323a, kind = 'stall', tint) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
   mesh(new THREE.BoxGeometry(3, 2.2, 2.2), M(0x8a5a3a), 0, 1.1, 0, g);
   mesh(new THREE.BoxGeometry(2.6, 1, .1), glow(0xffb45c, .9), 0, 1.3, 1.12, g);
@@ -417,11 +417,22 @@ function stall(x, z, rotY, roof = 0xb8323a, kind = 'stall') {
   const e = new THREE.Vector3(1.5, 2.2, 1.15).applyMatrix4(g.matrixWorld);
   lightString(w, e, .3, 8);
   addCol(x, z, 2);
-  stallModel(g, kind);
+  stallModel(g, kind, tint);
 }
+// 노점 집 색 바꾸기(나무 벽·지붕을 칠한 것처럼, 눈·전구는 그대로). 한국 마켓에서 집 색을 섞으려고
+function roofTint(mt, col) { const m2 = mt.clone(), uRoof = { value: new THREE.Color(col) };
+  m2.onBeforeCompile = sh => { sh.uniforms.uRoof = uRoof;
+    sh.fragmentShader = `uniform vec3 uRoof;
+vec3 roofT(vec3 c) { float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); // 색이 진하고 어두운 곳(나무·지붕)만, 눈·전구는 그대로
+  float m = smoothstep(.35, .6, (mx - mn) / (mx + .001)) * (1. - smoothstep(.45, .7, mx)); return mix(c, uRoof * dot(c, vec3(.5, .4, .1)) * 1.8, m); }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb = roofT(diffuseColor.rgb);`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance = roofT(totalEmissiveRadiance);`); };
+  m2.customProgramCacheKey = () => 'roofT'; return m2; }
 // Meshy 글뤼바인 노점(models/stall.glb): 받으면 상자 노점 대신. 카운터가 광장(앞) 쪽.
 const stallSrc = {};
-function stallModel(g, kind = 'stall') { // kind: stall(글뤼바인) | currywurst | redstall(빨간 지붕) | trdelnik(굴뚝빵)
+function stallModel(g, kind = 'stall', tint) { // kind: stall(글뤼바인) | currywurst | redstall(빨간 지붕) | trdelnik(굴뚝빵)
   (stallSrc[kind] ||= new Promise((ok, no) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`models/${kind}.glb`, gl => {
     // 밤에도 따뜻하게 보이게 자기 색으로 살짝 빛나게(조명을 더 켜지 않음)
     gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xffb070); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = .35; } });
@@ -433,7 +444,8 @@ function stallModel(g, kind = 'stall') { // kind: stall(글뤼바인) | currywur
     }, undefined, () => ok([gl.scene, null]));
   }, undefined, no))).then(([src, srcLo]) => {
     const fit = s => { const m = s.clone(), b = new THREE.Box3().setFromObject(src), k = 4.2 / (b.max.x - b.min.x);
-      m.scale.setScalar(k); m.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k); return m; };
+      m.scale.setScalar(k); m.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k);
+      if (tint) m.traverse(o => { if (o.isMesh) o.material = roofTint(o.material, tint); }); return m; };
     const m = fit(src);
     m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.glb = true; } });
     // 상자 노점은 Meshy가 오면 지운다(전구줄은 그대로). 가까우면 Meshy 원본, 멀면(40 넘게) 가벼운 판
@@ -797,16 +809,15 @@ function gwanghwamunRoad(z, out, side) { // 광화문 바로 앞 큰길(율곡�
 }
 // 탑 야경: 모델 표면에 창문 불빛·색 조명을 셰이더로 바로 입힘(빛 덩어리를 따로 씌우지 않아 모양 그대로) + 꼭대기 빨간 항공등
 const NIGHT = {
-  lotte: `float tw = step(.15, hy) * (1. - step(.86, hy)); totalEmissiveRadiance *= 1. - .7 * tw; diffuseColor.rgb *= 1. - .55 * tw; // 유리는 어둡게, 창 불빛이 또렷하게
-    vec3 c = mix(vec3(.6,.75,1.), vec3(1.,.82,.55), step(hy, .15));
+  lotte: `float tw = step(.15, hy) * (1. - step(.86, hy)); totalEmissiveRadiance *= 1. - .7 * tw; diffuseColor.rgb *= mix(vec3(1.), vec3(.35, .55, .75), tw); // 유리는 어둡게 하늘색, 창 불빛이 또렷하게
+    vec3 sky = vec3(.45, .78, 1.), c = mix(sky, vec3(1.,.82,.55), step(hy, .15));
     float win = step(.5, fract(hy * 70.)) * step(.4, fract(an * 5.));
-    add = c * (.03 + win * .45) * step(.01, hy) * (1. - step(.86, hy));
-    add += vec3(1., .93, .8) * smoothstep(.84, .9, hy) * (.9 + .4 * sin(uT * 1.6 - hy * 40.));
-    add += vec3(.85, .9, 1.) * smoothstep(.15, .17, hy) * pow(abs(cos(an * 2.)), 60.) * .7;`, // 네 모서리 세로 빛줄
-  namsan: `float q = fract(uT * .04) * 4.; vec3 A = vec3(.3,.5,1.), B = vec3(.75,.35,1.), C = vec3(1.,.4,.7), D = vec3(1.,.75,.35);
-    vec3 col = q < 1. ? mix(A, B, q) : q < 2. ? mix(B, C, q - 1.) : q < 3. ? mix(C, D, q - 2.) : mix(D, A, q - 3.); // 파랑→보라→분홍→금빛
-    float tw = smoothstep(.26, .3, hy); totalEmissiveRadiance *= 1. - .85 * tw; diffuseColor.rgb *= mix(vec3(1.), col * .3, tw); // 탑 몸체를 조명 색으로
-    add = col * tw * (.85 + .3 * sin(hy * 50. - uT * 2.));
+    add = c * (.05 + win * .45) * step(.01, hy) * (1. - step(.86, hy));
+    add += vec3(.65, .88, 1.) * smoothstep(.84, .9, hy) * (.9 + .4 * sin(uT * 1.6 - hy * 40.));
+    add += sky * smoothstep(.15, .17, hy) * pow(abs(cos(an * 2.)), 60.) * .8;`, // 네 모서리 세로 빛줄
+  namsan: `vec3 col = vec3(1., .32, .3); // 은은한 빨간 빛
+    float tw = smoothstep(.26, .3, hy); totalEmissiveRadiance *= 1. - .85 * tw; diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .3, .3), tw);
+    add = col * tw * (.45 + .12 * sin(hy * 30. - uT * 1.5));
     add += vec3(1., .9, .7) * smoothstep(.5, .53, hy) * (1. - smoothstep(.7, .73, hy)) * (.2 + .6 * step(.5, fract(an * 6.)));`, // 전망대 창 띠
 };
 function nightGlow(m, g, code) {
@@ -821,6 +832,7 @@ function nightGlow(m, g, code) {
   const tip = mesh(new THREE.SphereGeometry(.45, 10, 8), glow(0xff2a2a, 4), c.x, b.max.y + .2, c.z, scene); tip.userData.noCol = true;
   tickers.push(() => { u.uT.value = performance.now() / 1000; tip.visible = u.uT.value % 1.6 < .5; });
 }
+const KSTALL = [[0xb8323a, 'redstall'], [0x3a6ad8, 'stall', 0x3a6ad8], [0x9a5ad8, 'trdelnik', 0xf2f4fa], [0xff7aa8, 'currywurst', 0x7ec4ff], [0xb8323a, 'redstall', 0xff7aa8], [0x9a5ad8, 'stall', 0x9a5ad8]]; // 한국 마켓: 노점 모양·색 섞기
 let jamsilCarousel = null;
 function lottePlaza(z, out, side) { // 잠실 월드파크 크리스마스 마켓: 탑 앞 아주 큰 트리 + 작은 회전목마·관람차 + 가게 두 줄 골목 + 전구줄
   const at = (s, f, y = 0) => z.pos.clone().addScaledVector(side, s).addScaledVector(out, f).setY(y);
@@ -828,8 +840,8 @@ function lottePlaza(z, out, side) { // 잠실 월드파크 크리스마스 마�
   ferrisWheel(at(15, -1), Math.atan2(side.x, side.z), .5);
   const tp = at(0, 3); tickers.push(((st) => d => st.rotation.y += d)(xmasTree(tp.x, tp.z, 3.2)));
   // 가게 골목: 앞줄(f -9)은 광장 쪽, 뒷줄(f -17)은 탑 쪽을 보고 마주 섬. 가운데(s ±4 안)는 걸어 들어가는 길
-  const toHub = Math.atan2(-out.x, -out.z), toTower = Math.atan2(out.x, out.z);
-  for (const s of [-16, -11.5, -7, 7, 11.5, 16]) for (const [f, r] of [[-9, toHub], [-17, toTower]]) { const p = at(s, f); stall(p.x, p.z, r, 0xb8323a, 'redstall'); }
+  let ki = 0; const toHub = Math.atan2(-out.x, -out.z), toTower = Math.atan2(out.x, out.z);
+  for (const s of [-16, -11.5, -7, 7, 11.5, 16]) for (const [f, r] of [[-9, toHub], [-17, toTower]]) { const p = at(s, f), k = KSTALL[ki++ % 6]; stall(p.x, p.z, r, k[0], k[1], k[2]); }
   for (const s of [-16, -9, 9, 16]) lightString(at(s, -9.5, 4.2), at(s, -16.5, 4.2), .8, 10); // 골목 위로 건너는 전구줄
   for (const f of [-11.5, -14.5]) lightString(at(-18, f, 4.6), at(18, f, 4.6), 1, 30);
   const pl = new THREE.PointLight(0xffc98a, 16, 24); pl.position.copy(at(0, -13, 5)); scene.add(pl);
@@ -1181,7 +1193,7 @@ for (const [key, z] of Object.entries(ZONES)) {
     if (key === 'prague' && s === -1 && f0 === 1) continue; // 이 자리는 성으로 올라가는 계단 위라 비움
     const f = key === 'prague' && s === 1 ? f0 - 11 : f0; // 프라하: 이쪽은 천문시계 탑과 겹쳐서 광장 앞쪽으로
     const p = z.pos.clone().addScaledVector(side, 11 * s).addScaledVector(out, f);
-    stall(p.x, p.z, Math.atan2(-side.x * s, -side.z * s), KR ? 0xb8323a : [0xb8323a, 0x2f6d4f, 0x2c4f99][Object.keys(ZONES).indexOf(key)], KR ? 'redstall' : key === 'berlin' && f === 1 ? 'currywurst' : f === -6 && s === (key === 'berlin' ? -1 : 1) ? 'redstall' : (key === 'prague' && !(f === 1 && s === -1)) || (key === 'berlin' && s === 1) ? 'trdelnik' : 'stall'); // 베를린 앞줄 커리부어스트, 뒷줄 하나 빨간 지붕, 프라하는 굴뚝빵(뜨르들로) 위주
+    stall(p.x, p.z, Math.atan2(-side.x * s, -side.z * s), KR ? KSTALL[(s + 2 + f0) & 3][0] : [0xb8323a, 0x2f6d4f, 0x2c4f99][Object.keys(ZONES).indexOf(key)], KR ? KSTALL[(s + 2 + f0) & 3][1] : key === 'berlin' && f === 1 ? 'currywurst' : f === -6 && s === (key === 'berlin' ? -1 : 1) ? 'redstall' : (key === 'prague' && !(f === 1 && s === -1)) || (key === 'berlin' && s === 1) ? 'trdelnik' : 'stall', KR ? KSTALL[(s + 2 + f0) & 3][2] : undefined); // 베를린 앞줄 커리부어스트, 뒷줄 하나 빨간 지붕, 프라하는 굴뚝빵(뜨르들로) 위주
   }
   const tp = z.pos.clone().addScaledVector(out, 5).addScaledVector(side, -6); if (key !== 'prague' && !z.noMarket) tickers.push(((st) => d => st.rotation.y += d)(xmasTree(tp.x, tp.z, .9)));
   // 광장 가로질러 전구줄
