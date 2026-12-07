@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>트립꾸 겨울 월드 고르기</title>
+<meta property="og:title" content="❄️ 트립꾸 겨울 월드">
+<meta property="og:description" content="서울 · 수원 · 유럽 겨울밤을 친구랑 같이 걸어요">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#26307a,#0b1230 70%);color:#fff;font-family:'Jua',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 16px;box-sizing:border-box}
+  h1{margin:0;font-weight:400;font-size:clamp(24px,7vw,34px);text-shadow:0 0 14px #8fb4ff}
+  p{margin:0;opacity:.8;font-family:system-ui,sans-serif;font-size:14px}
+  a{display:block;width:min(360px,100%);box-sizing:border-box;padding:18px 20px;border-radius:20px;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;font-size:22px;border:1px solid rgba(255,255,255,.2)}
+  a small{display:block;font-size:14px;opacity:.8;font-family:system-ui,sans-serif;margin-top:4px}
+  a:hover,a:focus{background:rgba(255,255,255,.22)}
+</style>
+</head>
+<body>
+<h1>❄️ 겨울 월드 고르기</h1>
+<p>같은 월드에 들어온 친구가 보여요</p>
+<a data-set="seoul">🇰🇷 서울<small>광화문 · 명동 · 남산타워 · 롯데월드타워</small></a>
+<a data-set="suwon">🇰🇷 수원<small>팔달문 · 화성행궁 · 화홍문</small></a>
+<a data-set="">🇪🇺 유럽<small>드레스덴 · 프라하 · 베를린</small></a>
+<script>
+  // ?room=… 을 그대로 넘겨서 같은 링크로 들어온 사람끼리 만나게(기본 friends)
+  const room = new URLSearchParams(location.search).get('room') || 'friends';
+  document.querySelectorAll('a').forEach(a => { const q = new URLSearchParams({ room }); if (a.dataset.set) q.set('set', a.dataset.set); a.href = '../world/?' + q; });
+</script>
+</body>
+</html>
