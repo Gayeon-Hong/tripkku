@@ -184,7 +184,7 @@ const KZONES = {
   },
 };
 // 존은 아니고 순간이동 자리만: at = 서는 곳 [각도°, 반지름], look = 바라보는 곳
-const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [222, 72], look: [200, 72] }, seoulst: { short: '🚉 서울역', at: [112, 42], look: [112, 58] } }, // 언 한강 위에서 옆으로 아치 다리
+const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [214, 70], look: [200, 72], dist: 10 }, seoulst: { short: '🚉 서울역', at: [40, 42], look: [40, 58] } }, // 언 한강 위에서 옆으로 아치 다리
   suwon: { cafe: { short: '☕ 행리단길', at: [65, 43], look: [65, 57] }, yeongtong: { short: '🚇 영통역', at: [102, 45], look: [102, 57] },
     gwanggyo: { short: '🌊 광교호수공원', at: [345, 42], look: [345, 60] }, chicken: { short: '🍗 통닭거리', at: [315, 50.5], look: [300, 50.5], prop: [308, 57], dist: 9 } } }[SET] || {};
 for (const z of Object.values(KSPOTS)) { const P = ([d, r]) => new THREE.Vector3(Math.cos(d * Math.PI / 180) * r, 0, Math.sin(d * Math.PI / 180) * r), w = P(z.at), l = P(z.look); z.warp = w; z.face = Math.atan2(l.z - w.z, l.x - w.x); z.dist ??= 14; }
@@ -824,9 +824,10 @@ const NIGHT = {
     add = c * (.03 + win * .3) * step(.01, hy) * (1. - step(.86, hy));
     add += vec3(.5, .7, 1.) * smoothstep(.84, .9, hy) * (.8 + .4 * sin(uT * 1.6 - hy * 40.));
     add += sky * smoothstep(.15, .17, hy) * pow(abs(cos(an * 2.)), 60.) * .6;`, // 네 모서리 세로 빛줄
-  namsan: `float tw = smoothstep(.26, .3, hy); totalEmissiveRadiance *= 1. - .6 * tw; // 아래서 비추는 흰 조명, 위로 갈수록 살짝 빨갛게
-    vec3 col = mix(vec3(.85, .9, 1.), vec3(1., .5, .5), smoothstep(.35, .8, hy));
-    add = col * tw * (.12 + .2 * (1. - smoothstep(.3, .75, hy)) + .12 * pow(abs(cos(an * 3.)), 6.));
+  namsan: `float tw = smoothstep(.26, .3, hy), lo = tw * (1. - smoothstep(.45, .8, hy)); totalEmissiveRadiance *= 1. - .85 * tw; // 아랫기둥은 진하게(눈부시지 않게), 위로 갈수록 살짝 빨간 빛
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.18, .2, .32), lo);
+    vec3 col = mix(vec3(.6, .7, 1.), vec3(1., .5, .5), smoothstep(.35, .8, hy));
+    add = col * tw * (.04 + .1 * smoothstep(.3, .8, hy) + .06 * pow(abs(cos(an * 3.)), 6.));
     add += vec3(1., .9, .7) * smoothstep(.5, .53, hy) * (1. - smoothstep(.7, .73, hy)) * (.2 + .6 * step(.5, fract(an * 6.)));`, // 전망대 창 띠
 };
 function nightGlow(m, g, code) {
@@ -910,7 +911,23 @@ if (SET === 'seoul') {
   const NL = 60, bank = new THREE.InstancedMesh(new THREE.SphereGeometry(.18, 6, 4), glow(0xffd59a, 3), NL * 2), o2 = new THREE.Object3D(); // 강변 가로등 불빛
   for (let i = 0; i < NL; i++) for (const [k, r] of [[0, R0 - .6], [1, R1 + .6]]) { o2.position.copy(at(HA0 + (HA1 - HA0) * (i + .5) / NL, r, 1.6)); o2.updateMatrix(); bank.setMatrixAt(i * 2 + k, o2.matrix); }
   S.add(bank);
-  for (const [a, col] of [[200 * D, 0x8ac8ff], [240 * D, 0xc08aff]]) { // 아치 다리 두 개
+  { // 반포대교 달빛무지개분수(200°): Meshy 다리 + 양옆으로 쏟아지는 무지개 물줄기(점 입자). 다리를 못 불러오면 분수만
+    const a = 200 * D, b = new THREE.Group(); b.position.copy(at(a, (R0 + R1) / 2)); b.rotation.y = -a; S.add(b); // 안: x = 강을 건너는 방향
+    const L = R1 - R0 + 8, NZ = Math.round(L / .5) + 1, DR = 18, N = NZ * 2 * DR, pos = new Float32Array(N * 3), colA = new Float32Array(N * 3), c = new THREE.Color();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
+    const jets = new THREE.Points(geo, new THREE.PointsMaterial({ size: .2, vertexColors: true, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); jets.frustumCulled = false; b.add(jets);
+    let Y0 = 2.2, HW = 1.7; // 노즐 높이·다리 반폭(모델을 불러오면 맞춤)
+    jets.onBeforeRender = () => { const T = performance.now() / 1000; let k = 0;
+      for (let n = 0; n < NZ; n++) for (const sd of [-1, 1]) for (let d = 0; d < DR; d++) { const t = (d / DR + T * .45 + n * .13) % 1;
+        pos[k * 3] = -L / 2 + n * .5; pos[k * 3 + 1] = Y0 + 2.4 * t - (Y0 + 2.2) * t * t; pos[k * 3 + 2] = sd * (HW + 5.5 * t);
+        c.setHSL((n / NZ + T * .08) % 1, 1, .6); colA[k * 3] = c.r; colA[k * 3 + 1] = c.g; colA[k * 3 + 2] = c.b; k++; }
+      geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; };
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('models/banpo.glb', gl => { const m = gl.scene; let bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+      const pv = new THREE.Group(); pv.add(m); if (sz.z > sz.x) pv.rotation.y = Math.PI / 2; const k = L / Math.max(sz.x, sz.z); pv.scale.setScalar(k); b.add(pv);
+      b.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(pv); const inv = b.matrixWorld.clone().invert(); bb.applyMatrix4(inv); pv.position.y -= bb.min.y; Y0 = (bb.max.y - bb.min.y) * .8; HW = (bb.max.z - bb.min.z) / 2;
+      m.traverse(o => { const mt = o.material; if (o.isMesh && mt?.map) { mt.emissive = new THREE.Color(0xfff0dc); mt.emissiveMap = mt.map; mt.emissiveIntensity = .35; mt.metalness = 0; } }); });
+  }
+  for (const [a, col] of [[240 * D, 0xc08aff]]) { // 아치 다리
     const b = new THREE.Group(); b.position.copy(at(a, (R0 + R1) / 2)); b.rotation.y = -a; S.add(b); // 안: x = 강을 건너는 방향
     mesh(new THREE.BoxGeometry(R1 - R0 + 6, .5, 3.2), M(0x5a6078), 0, 1.6, 0, b);
     for (const x of [-3, 3]) mesh(new THREE.BoxGeometry(.9, 1.6, 2.4), M(0x4a5068), x, .8, 0, b);
