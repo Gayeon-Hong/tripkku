@@ -165,7 +165,7 @@ const SET = new URLSearchParams(location.search).get('set'), KR = { seoul: '서�
 // ---------- 한국 겨울 월드 존 (?set=seoul|suwon). back = 광장 중심에서 랜드마크까지 거리 ----------
 const KZONES = {
   seoul: {
-    gwanghwamun: { ang: -Math.PI * 4 / 9, back: 15, h: 15, short: '🏯 광화문', name: '🇰🇷 서울 · 광화문',
+    gwanghwamun: { ang: -Math.PI * 4 / 9, back: 15, h: 15, noMarket: true, extra: gwanghwamunRoad, short: '🏯 광화문', name: '🇰🇷 서울 · 광화문',
       text: '경복궁의 정문. 겨울밤엔 광화문 광장에 크리스마스 마켓이 열리고, 세종대왕 동상 뒤로 문이 환하게 빛나요.' },
     myeongdong: { ang: 0, back: 13, short: '🛍️ 명동', extra: myeongdongStreet, name: '🇰🇷 서울 · 명동',
       text: '백화점 벽 전체가 커다란 화면이 되는 미디어 파사드! 길 위로 전구 터널이 이어져요. 손에는 붕어빵이랑 호떡.' },
@@ -615,9 +615,17 @@ function myeongdong() { // 명동 백화점(Meshy models/myeongdong.glb, 없으�
   mesh(new THREE.CylinderGeometry(.3, .3, .06, 20), gold, 0, .05, .16, env).rotation.x = Math.PI / 2;
   const bear = new THREE.Group(); bear.userData.noCol = true; g.add(bear); // 화면 아래에서 고개 내미는 곰(코드로 만든 오리지널)
   const fur = M(0x8a5a35, { emissive: 0x3a2010, emissiveIntensity: .5 }), muz = M(0xe8c9a0), dk = M(0x1d1d24);
-  mesh(new THREE.SphereGeometry(1.6, 18, 14), fur, 0, 0, 0, bear); for (const sx of [-1, 1]) { mesh(new THREE.SphereGeometry(.55, 12, 10), fur, sx * 1.15, 1.3, 0, bear); mesh(new THREE.SphereGeometry(.12, 8, 6), dk, sx * .55, .35, 1.42, bear); mesh(new THREE.SphereGeometry(.5, 12, 10), fur, sx * 1.7, -1.3, .9, bear); }
+  // 온몸 곰(머리 0 기준, 발끝 -5.6): 머리·귀·얼굴 + 몸통·배 + 편지 든 두 팔 + 다리
+  mesh(new THREE.SphereGeometry(1.6, 18, 14), fur, 0, 0, 0, bear); for (const sx of [-1, 1]) { mesh(new THREE.SphereGeometry(.55, 12, 10), fur, sx * 1.15, 1.3, 0, bear); mesh(new THREE.SphereGeometry(.12, 8, 6), dk, sx * .55, .35, 1.42, bear); }
   mesh(new THREE.SphereGeometry(.65, 14, 10), muz, 0, -.25, 1.25, bear).scale.set(1, .75, .7); mesh(new THREE.SphereGeometry(.2, 8, 6), dk, 0, -.05, 1.75, bear);
-  mesh(new THREE.TorusGeometry(1.25, .3, 8, 24), red, 0, -1.25, 0, bear).rotation.x = Math.PI / 2; // 빨간 목도리
+  mesh(new THREE.SphereGeometry(1.75, 18, 14), fur, 0, -2.9, 0, bear).scale.set(1, 1.15, .9); // 몸통
+  mesh(new THREE.SphereGeometry(1.15, 14, 10), muz, 0, -3.05, .75, bear).scale.set(1, 1.2, .55); // 배
+  mesh(new THREE.TorusGeometry(1.25, .3, 8, 24), red, 0, -1.35, 0, bear).rotation.x = Math.PI / 2; // 빨간 목도리
+  const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 1.55, -2.2, .2); bear.add(a); arms.push(a);
+    mesh(new THREE.CapsuleGeometry(.45, 1.3, 4, 10), fur, 0, -.75, 0, a); mesh(new THREE.SphereGeometry(.5, 10, 8), fur, 0, -1.6, .1, a); // 팔 + 손
+    const leg = mesh(new THREE.CapsuleGeometry(.6, .9, 4, 10), fur, sx * .85, -4.8, .1, bear); leg.rotation.z = sx * .1; mesh(new THREE.SphereGeometry(.42, 10, 8), muz, sx * .85, -5.35, .55, bear).scale.set(1, .7, .4); } // 다리 + 발바닥
+  const bl = new THREE.Group(); bl.position.set(0, -3.6, 1.5); bear.add(bl); // 두 손으로 든 편지
+  mesh(new THREE.BoxGeometry(2.2, 1.4, .1), M(0xfff4e0, { emissive: 0x6a5a40, emissiveIntensity: .6 }), 0, 0, 0, bl); mesh(new THREE.CylinderGeometry(.22, .22, .05, 16), red, 0, .1, .07, bl).rotation.x = Math.PI / 2;
   const garland = [], bMats = []; // 1층 위 전구 띠 / 건물 재질(이야기 장면에선 어둡게)
   let F = null; // 화면·조각 자리(건물 크기에 맞춤)
   function fit(box) {
@@ -625,7 +633,7 @@ function myeongdong() { // 명동 백화점(Meshy models/myeongdong.glb, 없으�
     F = { w, h, y0, y1, zf, cx: (box.min.x + box.max.x) / 2 }; const sh = y1 - y0;
     scr.scale.set(w * 1.01, sh, 1); scr.position.set(F.cx, (y0 + y1) / 2, zf);
     ribbon.position.set(box.min.x - .2, y0 + sh * .55, zf + .35); band.scale.set(w + .4, sh * .12, 1); bow.position.set(w * .26, 0, .4); bow.scale.setScalar(sh / 14);
-    L.position.set(F.cx, y0, zf + 8); env.scale.setScalar(sh / 13); bear.scale.setScalar(sh / 12);
+    L.position.set(F.cx, y0, zf + 8); env.scale.setScalar(sh / 13); F.bs = sh / 16; F.zAt = () => zf;
     garland.forEach(o => scene.remove(o)); garland.length = 0;
   }
   fit(new THREE.Box3().setFromObject(body));
@@ -634,8 +642,31 @@ function myeongdong() { // 명동 백화점(Meshy models/myeongdong.glb, 없으�
     const m = gl.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.glb = true; const mt = o.material; if (mt?.map) { mt.emissive = new THREE.Color(0xfff0dc); mt.emissiveMap = mt.map; mt.emissiveIntensity = .25; mt.metalness = 0; bMats.push(mt); } } });
     let b = new THREE.Box3().setFromObject(m); m.scale.setScalar(20 / (b.max.y - b.min.y)); b = new THREE.Box3().setFromObject(m);
     m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); const lb = new THREE.Box3().setFromObject(m); // 아직 부모가 없어서 건물 기준 좌표
+    // 앞면 윤곽: x 칸마다 가장 앞(z 최대)인 꼭짓점 — 둥근 모퉁이·꺾인 날개를 따라가려고
+    m.updateMatrixWorld(true); const N = 48, prof = new Array(N).fill(-Infinity), v = new THREE.Vector3(), w = lb.max.x - lb.min.x, h = lb.max.y - lb.min.y;
+    m.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < lb.min.y + h * .2 || v.y > lb.max.y - h * .05) continue;
+        const k = Math.min(N - 1, Math.max(0, (v.x - lb.min.x) / w * N | 0)); if (v.z > prof[k]) prof[k] = v.z; } });
+    for (let k = 0; k < N; k++) if (prof[k] === -Infinity) prof[k] = k ? prof[k - 1] : lb.max.z;
     body.clear(); body.add(m); fit(lb); if (typeof scheduleCollision === 'function') scheduleCollision();
+    F.zAt = x => { const u = Math.min(N - 1.001, Math.max(0, (x - lb.min.x) / w * N - .5)), k = u | 0; return prof[k] + (prof[k + 1] - prof[k]) * (u - k); };
+    // 미디어아트를 평면 대신 건물 표면에 바로 비춤(앞에서 정면으로 투영, 앞을 향한 면만)
+    FU = { uFac: { value: tex }, uBox: { value: new THREE.Vector4(lb.min.x, w, F.y0, F.y1 - F.y0) }, uInv: { value: new THREE.Matrix4() } };
+    for (const mt of bMats) { mt.onBeforeCompile = sh => { Object.assign(sh.uniforms, FU);
+      sh.vertexShader = 'uniform mat4 uInv; varying vec3 vFP; varying vec3 vFN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFP = (uInv * modelMatrix * vec4(transformed, 1.)).xyz; vFN = mat3(uInv * modelMatrix) * objectNormal;');
+      sh.fragmentShader = 'uniform sampler2D uFac; uniform vec4 uBox; varying vec3 vFP; varying vec3 vFN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec2 fu = vec2((vFP.x - uBox.x) / uBox.y, (vFP.y - uBox.z) / uBox.w); float fm = step(0., fu.x) * step(fu.x, 1.) * step(0., fu.y) * step(fu.y, 1.) * smoothstep(.05, .35, normalize(vFN).z);
+  totalEmissiveRadiance += texture2D(uFac, fu).rgb * 1.3 * fm; }`); }; mt.needsUpdate = true; }
+    scr.visible = false;
+    // 리본 띠: 건물 앞 윤곽을 따라 휘어지는 띠(왼쪽부터 drawRange 로 감김)
+    const pos = [], y = F.y0 + (F.y1 - F.y0) * .55, hh = (F.y1 - F.y0) * .06, x0 = lb.min.x - .2, dx = (w + .4) / RS;
+    for (let i = 0; i < RS; i++) { const xa = x0 + i * dx, xb = xa + dx, za = F.zAt(xa) + .35, zb = F.zAt(xb) + .35;
+      pos.push(xa, -hh, za, xb, -hh, zb, xb, hh, zb, xa, -hh, za, xb, hh, zb, xa, hh, za); }
+    band.geometry = new THREE.BufferGeometry(); band.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); band.geometry.computeVertexNormals();
+    band.material = red.clone(); band.material.side = THREE.DoubleSide; band.scale.set(1, 1, 1); band.position.set(0, 0, 0); ribbon.position.set(0, y, 0);
+    const bx = x0 + w * .26; bow.position.set(bx, 0, F.zAt(bx) + .8); F.strip = true;
   }, undefined, () => {});
+  const RS = 96; let FU = null;
   // ---- 화면 그림 ----
   const R = (a, b) => a + Math.random() * (b - a), ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t), pop = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
   const COLS = 48, ROWS = 30, ph = Array.from({ length: COLS * ROWS }, () => R(0, 6.3)), bursts = Array.from({ length: 22 }, () => [R(20, W - 20), R(20, H - 20), R(0, 6.3), R(10, 26)]);
@@ -687,12 +718,15 @@ function myeongdong() { // 명동 백화점(Meshy models/myeongdong.glb, 없으�
     tex.needsUpdate = true; L.color.lerp(tint, Math.min(1, dt * 3));
     const dim = t > 16 && t < 31 ? .03 : .25; for (const mt of bMats) mt.emissiveIntensity += (dim - mt.emissiveIntensity) * Math.min(1, dt * 2); hemiDim = t > 16.5 && t < 30.5;
     // ---- 따로 움직이는 3D 조각 ----
-    const rb = ease((t - 1.5) / 1.5) * (1 - ease((t - 9) / 1)); band.scale.x = Math.max(.001, (F.w + .4) * rb); ribbon.visible = rb > .002;
+    if (FU) FU.uInv.value.copy(g.matrixWorld).invert();
+    const rb = ease((t - 1.5) / 1.5) * (1 - ease((t - 9) / 1)); if (F.strip) band.geometry.setDrawRange(0, Math.floor(rb * RS) * 6); else band.scale.x = Math.max(.001, (F.w + .4) * rb); ribbon.visible = rb > .002;
     bow.scale.setScalar(Math.max(.001, (F.y1 - F.y0) / 14 * pop((t - 3) / .8) * (1 - ease((t - 8.6) / .6)))); bow.rotation.z = Math.sin(t * 2) * .04;
     const e = t > 10.8 && t < 15.6 ? (t - 10.8) / 4.8 : -1; env.visible = e >= 0; // 편지: 화면에서 튀어나와 광장 쪽으로 왔다가 돌아감
-    if (e >= 0) { const out = Math.sin(e * Math.PI); env.position.set(F.cx - F.w * .28 + Math.sin(e * 6) * 1.5, F.y0 + (F.y1 - F.y0) * .62 - out * 3, F.zf + .3 + out * 9); env.rotation.set(-.3 * out, Math.sin(e * 9) * .4, Math.sin(e * 7) * .25); flap.rotation.x = out * 1.2; }
-    const bb = t > 16 && t < 22 ? Math.sin((t - 16) / 6 * Math.PI) : 0; bear.visible = bb > .01; // 곰: 화면 아래 가장자리에서 고개를 쑥
-    if (bear.visible) { bear.position.set(F.cx + F.w * .22, F.y0 - .8 + bb * 2.6, F.zf + .2 + bb * 2.2); bear.rotation.set(-.15, Math.sin(t * 2) * .3, Math.sin(t * 3) * .12); }
+    if (e >= 0) { const out = Math.sin(e * Math.PI); env.position.set(F.cx - F.w * .28 + Math.sin(e * 6) * 1.5, F.y0 + (F.y1 - F.y0) * .62 - out * 3, F.zAt(F.cx - F.w * .28) + .3 + out * 9); env.rotation.set(-.3 * out, Math.sin(e * 9) * .4, Math.sin(e * 7) * .25); flap.rotation.x = out * 1.2; }
+    const bt = t - 16, bb = bt > 0 && bt < 6.5 ? pop(bt / .9) * (1 - ease((bt - 5.6) / .9)) : 0; bear.visible = bb > .01; // 곰: 화면에서 온몸으로 폴짝 튀어나와 편지를 흔들다 들어감
+    if (bear.visible) { const bx = F.cx + F.w * .22, hop = Math.abs(Math.sin(bt * 3.2)) * .6 * bb;
+      bear.scale.setScalar(F.bs * Math.max(.001, bb)); bear.position.set(bx, F.y0 + (F.y1 - F.y0) * .45 + hop, F.zAt(bx) + 1 + bb * 3.5);
+      bear.rotation.set(0, Math.sin(bt * 1.6) * .35, Math.sin(bt * 3.2) * .08); arms.forEach((a, i) => a.rotation.z = (i ? 1 : -1) * (.35 + Math.sin(bt * 6 + i * 3) * .25)); }
   };
   for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(3, .5, .3), glow(0xffd27a, 1.2), -10 + i * 4, .9, 4.7, body); // 1층 쇼윈도 불빛(상자 건물일 때)
   return g;
@@ -741,15 +775,64 @@ function lotte() { // 롯데월드타워: 위로 갈수록 가늘어지는 유�
   const l = new THREE.PointLight(0xbcd4ff, 20, 30, 1.4); l.position.set(0, 8, 9); g.add(l);
   return g;
 }
+function gwanghwamunRoad(z, out, side) { // 광화문 바로 앞 큰길(율곡로): 차선·횡단보도·보도턱 + 오가는 차
+  const road = new THREE.Group(); road.position.copy(z.pos).addScaledVector(out, 6); road.rotation.y = Math.atan2(side.x, side.z); road.userData.noCol = true; scene.add(road); // 안: z = 길 방향, x = 광장→문
+  const LEN = 90, ash = M(0x24262e, { roughness: .95 }), white = M(0xe8ecf4, { emissive: 0x404450, emissiveIntensity: .5 }), yel = M(0xe8b83a, { emissive: 0x5a3a08, emissiveIntensity: .6 });
+  mesh(new THREE.BoxGeometry(9, .04, LEN), ash, 0, .02, 0, road);
+  for (const x of [-.14, .14]) mesh(new THREE.BoxGeometry(.12, .05, LEN), yel, x, .03, 0, road); // 가운데 노란 두 줄
+  for (let zz = -LEN / 2 + 2; zz < LEN / 2; zz += 5) if (Math.abs(zz) > 4) for (const x of [-2.25, 2.25]) mesh(new THREE.BoxGeometry(.12, .05, 2.2), white, x, .03, zz, road); // 차선 점선
+  for (let x = -4; x <= 4; x += 1) mesh(new THREE.BoxGeometry(.5, .05, 4.4), white, x, .035, 0, road); // 횡단보도(문으로 건너감)
+  for (const x of [-4.9, 4.9]) mesh(new THREE.BoxGeometry(.8, .16, LEN), M(0x9aa0ae), x, .08, 0, road); // 보도턱
+  const cols = [0xf2f2f2, 0x1d1f26, 0xa8adb8, 0xb82a32, 0x2a3a6a, 0xf08a2a], cars = [];
+  for (let i = 0; i < 8; i++) { const dir = i % 2 ? 1 : -1, c = new THREE.Group(); road.add(c);
+    mesh(new THREE.BoxGeometry(1.8, .7, 4), M(cols[i % 6], { metalness: .5, roughness: .4 }), 0, .55, 0, c);
+    mesh(new THREE.BoxGeometry(1.6, .6, 2.2), M(0x1a2030, { metalness: .6, roughness: .2 }), 0, 1.2, -.2, c);
+    for (const sx of [-.6, .6]) { mesh(new THREE.BoxGeometry(.4, .2, .05), glow(0xfff4dc, 3), sx, .6, 2.02, c); mesh(new THREE.BoxGeometry(.4, .18, .05), glow(0xff2a2a, 2.4), sx, .65, -2.02, c); }
+    c.rotation.y = dir > 0 ? 0 : Math.PI; cars.push({ c, dir, x: dir > 0 ? 2.1 : -2.1, off: i * 23 % LEN, v: 6 + (i * 7 % 4) }); }
+  // 횡단보도 앞에서는 잠깐씩 신호에 멈춤(20초 중 앞 5초는 보행 신호)
+  let t0 = 0; tickers.push(d => { t0 += d; const walk = t0 % 20 < 5;
+    for (const k of cars) { const ahead = LEN / 2 - k.off; // 횡단보도까지 남은 거리(양수 = 아직 안 건넘)
+      if (!(walk && ahead > 4.4 && ahead < 7)) k.off = (k.off + k.v * d) % LEN;
+      k.c.position.set(k.x, 0, k.dir * (k.off - LEN / 2)); } });
+}
+// 탑 야경: 모델 표면에 창문 불빛·색 조명을 셰이더로 바로 입힘(빛 덩어리를 따로 씌우지 않아 모양 그대로) + 꼭대기 빨간 항공등
+const NIGHT = {
+  lotte: `float tw = step(.15, hy) * (1. - step(.86, hy)); totalEmissiveRadiance *= 1. - .7 * tw; diffuseColor.rgb *= 1. - .55 * tw; // 유리는 어둡게, 창 불빛이 또렷하게
+    vec3 c = mix(vec3(.6,.75,1.), vec3(1.,.82,.55), step(hy, .15));
+    float win = step(.5, fract(hy * 70.)) * step(.4, fract(an * 5.));
+    add = c * (.03 + win * .45) * step(.01, hy) * (1. - step(.86, hy));
+    add += vec3(1., .93, .8) * smoothstep(.84, .9, hy) * (.9 + .4 * sin(uT * 1.6 - hy * 40.));
+    add += vec3(.85, .9, 1.) * smoothstep(.15, .17, hy) * pow(abs(cos(an * 2.)), 60.) * .7;`, // 네 모서리 세로 빛줄
+  namsan: `float q = fract(uT * .04) * 4.; vec3 A = vec3(.3,.5,1.), B = vec3(.75,.35,1.), C = vec3(1.,.4,.7), D = vec3(1.,.75,.35);
+    vec3 col = q < 1. ? mix(A, B, q) : q < 2. ? mix(B, C, q - 1.) : q < 3. ? mix(C, D, q - 2.) : mix(D, A, q - 3.); // 파랑→보라→분홍→금빛
+    float tw = smoothstep(.26, .3, hy); totalEmissiveRadiance *= 1. - .85 * tw; diffuseColor.rgb *= mix(vec3(1.), col * .3, tw); // 탑 몸체를 조명 색으로
+    add = col * tw * (.85 + .3 * sin(hy * 50. - uT * 2.));
+    add += vec3(1., .9, .7) * smoothstep(.5, .53, hy) * (1. - smoothstep(.7, .73, hy)) * (.2 + .6 * step(.5, fract(an * 6.)));`, // 전망대 창 띠
+};
+function nightGlow(m, g, code) {
+  g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
+  const u = { uT: { value: 0 }, uY0: { value: b.min.y }, uH: { value: b.max.y - b.min.y }, uC: { value: new THREE.Vector2(c.x, c.z) } };
+  m.traverse(o => { if (!o.isMesh) return; const mt = o.material; mt.customProgramCacheKey = () => code;
+    mt.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'varying vec3 vGP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform float uT, uY0, uH; uniform vec2 uC; varying vec3 vGP;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\n{ float hy = (vGP.y - uY0) / uH, an = atan(vGP.z - uC.y, vGP.x - uC.x); vec3 add = vec3(0.);\n${code}\ntotalEmissiveRadiance += add; }`); };
+    mt.needsUpdate = true; });
+  const tip = mesh(new THREE.SphereGeometry(.45, 10, 8), glow(0xff2a2a, 4), c.x, b.max.y + .2, c.z, scene); tip.userData.noCol = true;
+  tickers.push(() => { u.uT.value = performance.now() / 1000; tip.visible = u.uT.value % 1.6 < .5; });
+}
 let jamsilCarousel = null;
-function lottePlaza(z, out, side) { // 잠실 작은 크리스마스 마켓: 아이스링크 + 큰 트리 + 회전목마 + 노점 + 전구줄
-  iceRink(z.pos.clone().addScaledVector(out, -3), out, side);
+function lottePlaza(z, out, side) { // 잠실 월드파크 크리스마스 마켓: 탑 앞 아주 큰 트리 + 작은 회전목마·관람차 + 가게 두 줄 골목 + 전구줄
   const at = (s, f, y = 0) => z.pos.clone().addScaledVector(side, s).addScaledVector(out, f).setY(y);
-  jamsilCarousel = at(-17, 3);
-  for (const [s, f] of [[-9, -15], [9, -15], [-15, -9], [15, -9]]) { const p = at(s, f); stall(p.x, p.z, Math.atan2(-side.x * Math.sign(s), -side.z * Math.sign(s)), 0xb8323a, 'redstall'); }
-  for (const f of [-15, -11]) lightString(at(-15, f, 4.4), at(15, f, 4.4), 1, 28);
-  const pl = new THREE.PointLight(0xffc98a, 16, 22); pl.position.copy(at(0, -13, 5)); scene.add(pl);
-  const tp = z.pos.clone().addScaledVector(side, 13).addScaledVector(out, 4); tickers.push(((st) => d => st.rotation.y += d)(xmasTree(tp.x, tp.z, 1.5)));
+  jamsilCarousel = at(-15, -1);
+  ferrisWheel(at(15, -1), Math.atan2(side.x, side.z), .5);
+  const tp = at(0, 3); tickers.push(((st) => d => st.rotation.y += d)(xmasTree(tp.x, tp.z, 3.2)));
+  // 가게 골목: 앞줄(f -9)은 광장 쪽, 뒷줄(f -17)은 탑 쪽을 보고 마주 섬. 가운데(s ±4 안)는 걸어 들어가는 길
+  const toHub = Math.atan2(-out.x, -out.z), toTower = Math.atan2(out.x, out.z);
+  for (const s of [-16, -11.5, -7, 7, 11.5, 16]) for (const [f, r] of [[-9, toHub], [-17, toTower]]) { const p = at(s, f); stall(p.x, p.z, r, 0xb8323a, 'redstall'); }
+  for (const s of [-16, -9, 9, 16]) lightString(at(s, -9.5, 4.2), at(s, -16.5, 4.2), .8, 10); // 골목 위로 건너는 전구줄
+  for (const f of [-11.5, -14.5]) lightString(at(-18, f, 4.6), at(18, f, 4.6), 1, 30);
+  const pl = new THREE.PointLight(0xffc98a, 16, 24); pl.position.copy(at(0, -13, 5)); scene.add(pl);
 }
 function paldalmun() { // 팔달문: 무지개문 + 2층 문루 + 앞을 감싼 반달 옹성(가운데 입구)
   const g = new THREE.Group();
@@ -885,6 +968,51 @@ function paintFrauenkirche(m) {
     o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0, emissive: 0x2a1e12, emissiveIntensity: .4 });
   });
 }
+// 관람차(Meshy 조각 모델, 없으면 코드 바퀴). s = 크기 배율 — 드레스덴 1, 잠실 작은 관람차 .5
+function ferrisWheel(p, rotY, s = 1) {
+  const fw = new THREE.Group(); fw.position.copy(p); fw.rotation.y = rotY; fw.scale.setScalar(s); scene.add(fw);
+  const steel = M(0xe6e9f2, { metalness: .7, roughness: .3 });
+  for (const sx of [-1.2, 1.2]) { const leg = mesh(new THREE.CylinderGeometry(.18, .25, 10.5, 6), steel, sx, 5, 2, fw); leg.rotation.x = -.35;
+    const leg2 = mesh(new THREE.CylinderGeometry(.18, .25, 10.5, 6), steel, sx, 5, -2, fw); leg2.rotation.x = .35; }
+  const wheel = new THREE.Group(); wheel.position.y = 10; wheel.rotation.y = Math.PI / 2; fw.add(wheel);
+  mesh(new THREE.TorusGeometry(7, .15, 8, 48), glow(0xffe2a6, 1.6), 0, 0, 0, wheel);
+  const cars = [];
+  for (let k = 0; k < 12; k++) {
+    const a = k / 12 * 6.283, sp = mesh(new THREE.BoxGeometry(.08, 7, .08), steel, Math.cos(a) * 3.5, Math.sin(a) * 3.5, 0, wheel); sp.rotation.z = a - Math.PI / 2;
+    const car = mesh(new THREE.BoxGeometry(1, 1, 1), glow([0xff6b8a, 0x8fe3ff, 0xffd27a][k % 3], 1.2), Math.cos(a) * 7, Math.sin(a) * 7 - .7, 0, wheel); cars.push(car);
+  }
+  tickers.push(d => { wheel.rotation.z += d * .15; cars.forEach(cr => cr.rotation.z = -wheel.rotation.z); });
+  // Meshy 관람차(조각 모델 models/ferris-parts.glb): 바퀴 테(part18)·바퀴살(part19)은 돌고, 곤돌라 11개는 똑바로 매달린 채 같이 돈다.
+  // 다리·받침·매표소는 그대로. 바퀴 중심은 모델 좌표 (−0.002, 0.202).
+  loader.load('models/ferris-parts.glb', gl => {
+    const m = gl.scene, mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: 0, emissive: 0xffe2b8, emissiveIntensity: .55 });
+    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); }; // 자기 색(나무·빨간 곤돌라)으로 은은하게 빛나게
+    m.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; o.userData.glb = true; } });
+    const holder = new THREE.Group(); holder.rotation.y = Math.PI / 2; holder.add(m);
+    const b = new THREE.Box3().setFromObject(m), k = 18 / (b.max.y - b.min.y); m.scale.setScalar(k);
+    const b2 = new THREE.Box3().setFromObject(m); m.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+    for (const c of fw.children) c.visible = false; fw.add(holder); holder.updateMatrixWorld(true);
+    const P = n => m.getObjectByName('model_part' + n), H = new THREE.Vector3(-.0023, .2022, 0);
+    const wheelG = new THREE.Object3D(); wheelG.position.copy(H); m.add(wheelG); wheelG.updateMatrixWorld(true);
+    for (const n of [18, 19]) { const o = P(n); if (o) wheelG.attach(o); }
+    const cabins = [];
+    for (const n of [0, 2, 3, 6, 8, 9, 10, 11, 12, 13, 14]) {
+      const o = P(n); if (!o) continue;
+      const g = new THREE.Object3D(); m.add(g); g.updateMatrixWorld(true); g.attach(o);
+      if (n === 0 && P(1)) g.attach(P(1)); // 곤돌라 0 의 고리
+      const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); m.worldToLocal(c);
+      cabins.push({ g, rx: c.x - H.x, ry: c.y - H.y });
+    }
+    let th = 0;
+    tickers.push(d => { th += d * .12; wheelG.rotation.z = th; const cs = Math.cos(th), sn = Math.sin(th);
+      for (const c of cabins) c.g.position.set(c.rx * cs - c.ry * sn - c.rx, c.rx * sn + c.ry * cs - c.ry, 0); });
+    // 바퀴 앞뒤에서 비추는 따뜻한 조명 2개
+    for (const sz of [1, -1]) { const l = new THREE.PointLight(0xffc77a, 45, 30, 1.4); l.position.set(0, 10, 7 * sz); holder.add(l); }
+    scheduleCollision();
+  }, undefined, () => {});
+  addCol(fw.position.x, fw.position.z, 3 * s);
+  return fw;
+}
 function striezelmarkt(c, out, side) {
   const at = (s, f, y = 0) => c.clone().addScaledVector(side, s).addScaledVector(out, f).setY(y);
   const face = (s) => Math.atan2(-side.x * Math.sign(s), -side.z * Math.sign(s));
@@ -937,47 +1065,7 @@ function striezelmarkt(c, out, side) {
     tickers.push(d => { spin.rotation.y += d * .3; });
   }, undefined, () => {});
   // 관람차
-  const fw = new THREE.Group(); fw.position.copy(at(-21, -6)); fw.rotation.y = Math.atan2(out.x, out.z) + Math.PI / 2; scene.add(fw);
-  const steel = M(0xe6e9f2, { metalness: .7, roughness: .3 });
-  for (const sx of [-1.2, 1.2]) { const leg = mesh(new THREE.CylinderGeometry(.18, .25, 10.5, 6), steel, sx, 5, 2, fw); leg.rotation.x = -.35;
-    const leg2 = mesh(new THREE.CylinderGeometry(.18, .25, 10.5, 6), steel, sx, 5, -2, fw); leg2.rotation.x = .35; }
-  const wheel = new THREE.Group(); wheel.position.y = 10; wheel.rotation.y = Math.PI / 2; fw.add(wheel);
-  mesh(new THREE.TorusGeometry(7, .15, 8, 48), glow(0xffe2a6, 1.6), 0, 0, 0, wheel);
-  const cars = [];
-  for (let k = 0; k < 12; k++) {
-    const a = k / 12 * 6.283, sp = mesh(new THREE.BoxGeometry(.08, 7, .08), steel, Math.cos(a) * 3.5, Math.sin(a) * 3.5, 0, wheel); sp.rotation.z = a - Math.PI / 2;
-    const car = mesh(new THREE.BoxGeometry(1, 1, 1), glow([0xff6b8a, 0x8fe3ff, 0xffd27a][k % 3], 1.2), Math.cos(a) * 7, Math.sin(a) * 7 - .7, 0, wheel); cars.push(car);
-  }
-  tickers.push(d => { wheel.rotation.z += d * .15; cars.forEach(cr => cr.rotation.z = -wheel.rotation.z); });
-  // Meshy 관람차(조각 모델 models/ferris-parts.glb): 바퀴 테(part18)·바퀴살(part19)은 돌고, 곤돌라 11개는 똑바로 매달린 채 같이 돈다.
-  // 다리·받침·매표소는 그대로. 바퀴 중심은 모델 좌표 (−0.002, 0.202).
-  loader.load('models/ferris-parts.glb', gl => {
-    const m = gl.scene, mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: 0, emissive: 0xffe2b8, emissiveIntensity: .55 });
-    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); }; // 자기 색(나무·빨간 곤돌라)으로 은은하게 빛나게
-    m.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; o.userData.glb = true; } });
-    const holder = new THREE.Group(); holder.rotation.y = Math.PI / 2; holder.add(m);
-    const b = new THREE.Box3().setFromObject(m), k = 18 / (b.max.y - b.min.y); m.scale.setScalar(k);
-    const b2 = new THREE.Box3().setFromObject(m); m.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
-    for (const c of fw.children) c.visible = false; fw.add(holder); holder.updateMatrixWorld(true);
-    const P = n => m.getObjectByName('model_part' + n), H = new THREE.Vector3(-.0023, .2022, 0);
-    const wheelG = new THREE.Object3D(); wheelG.position.copy(H); m.add(wheelG); wheelG.updateMatrixWorld(true);
-    for (const n of [18, 19]) { const o = P(n); if (o) wheelG.attach(o); }
-    const cabins = [];
-    for (const n of [0, 2, 3, 6, 8, 9, 10, 11, 12, 13, 14]) {
-      const o = P(n); if (!o) continue;
-      const g = new THREE.Object3D(); m.add(g); g.updateMatrixWorld(true); g.attach(o);
-      if (n === 0 && P(1)) g.attach(P(1)); // 곤돌라 0 의 고리
-      const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); m.worldToLocal(c);
-      cabins.push({ g, rx: c.x - H.x, ry: c.y - H.y });
-    }
-    let th = 0;
-    tickers.push(d => { th += d * .12; wheelG.rotation.z = th; const cs = Math.cos(th), sn = Math.sin(th);
-      for (const c of cabins) c.g.position.set(c.rx * cs - c.ry * sn - c.rx, c.rx * sn + c.ry * cs - c.ry, 0); });
-    // 바퀴 앞뒤에서 비추는 따뜻한 조명 2개
-    for (const sz of [1, -1]) { const l = new THREE.PointLight(0xffc77a, 45, 30, 1.4); l.position.set(0, 10, 7 * sz); holder.add(l); }
-    scheduleCollision();
-  }, undefined, () => {});
-  addCol(fw.position.x, fw.position.z, 3);
+  ferrisWheel(at(-21, -6), Math.atan2(out.x, out.z) + Math.PI / 2);
   // 글뤼바인 노점: 관람차 반대편, 마켓 쪽을 보게
   for (const f of [-11, -3]) { const p = at(18, f); stall(p.x, p.z, Math.atan2(-side.x, -side.z), 0x8a2a2a); }
   // 줄 타고 마켓 위를 오가는 산타 썰매 + 루돌프 2마리
@@ -1059,6 +1147,7 @@ for (const [key, z] of Object.entries(ZONES)) {
     if (key === 'dresden') paintFrauenkirche(m);
     if (KR) m.traverse(o => { const mt = o.material; if (o.isMesh && mt?.map) { mt.emissive = new THREE.Color(0xfff0dc); mt.emissiveMap = mt.map; mt.emissiveIntensity = .3; mt.metalness = 0; } }); // 밤에도 무늬가 보이게
     g.clear(); g.add(m); scheduleCollision(); g.userData.tick && tickers.splice(tickers.indexOf(g.userData.tick), 1);
+    if (KR && NIGHT[key]) nightGlow(m, g, NIGHT[key]);
     const tree = m.getObjectByName('tree');
     if (tree) { // 프라하 모델 트리는 색만 있어서 전구 + 별을 감아줌
       g.updateMatrixWorld(true);
@@ -1274,7 +1363,7 @@ function snowman(scarf) {
   if (SET === 'seoul') car.position.copy(jamsilCarousel); // 서울: 잠실 작은 크리스마스 마켓 안
   loader.load('models/carousel.glb', gl => {
     const m = gl.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.glb = true; if (o.material) { o.material.emissive = new THREE.Color(0xffc080); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = .35; } } });
-    const b = new THREE.Box3().setFromObject(m), k = 9 / (b.max.y - b.min.y); m.scale.setScalar(k);
+    const b = new THREE.Box3().setFromObject(m), k = (SET === 'seoul' ? 6 : 9) / (b.max.y - b.min.y); m.scale.setScalar(k); // 잠실은 작은 회전목마
     const b2 = new THREE.Box3().setFromObject(m); m.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
     const spin = new THREE.Group(); spin.add(m); car.add(spin); scheduleCollision();
     tickers.push(d => { spin.rotation.y += d * .35; });
