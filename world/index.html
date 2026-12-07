@@ -184,7 +184,7 @@ const KZONES = {
   },
 };
 // 존은 아니고 순간이동 자리만: at = 서는 곳 [각도°, 반지름], look = 바라보는 곳
-const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [214, 70], look: [200, 72], dist: 10 }, seoulst: { short: '🚉 서울역', at: [40, 42], look: [40, 58] }, mdview: { hide: true, at: [0, 18], look: [0, 55], dist: 12 } }, // mdview: 명동 파사드를 길 건너 비스듬히 보는 자리(쇼츠용, 버튼 없음) // 언 한강 위에서 옆으로 아치 다리
+const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [214, 70], look: [200, 72], dist: 10 }, seoulst: { short: '🚉 서울역', at: [40, 42], look: [40, 58] }, mdview: { hide: true, at: [0, 4], look: [0, 55], dist: 34 } }, // mdview: 명동 파사드를 길 건너 비스듬히 보는 자리(쇼츠용, 버튼 없음) // 언 한강 위에서 옆으로 아치 다리
   suwon: { cafe: { short: '☕ 행리단길', at: [65, 43], look: [65, 57] }, yeongtong: { short: '🚇 영통역', at: [102, 45], look: [102, 57] },
     gwanggyo: { short: '🌊 광교호수공원', at: [345, 42], look: [345, 60] }, chicken: { short: '🍗 통닭거리', at: [315, 50.5], look: [300, 50.5], prop: [308, 57], dist: 9 } } }[SET] || {};
 for (const z of Object.values(KSPOTS)) { const P = ([d, r]) => new THREE.Vector3(Math.cos(d * Math.PI / 180) * r, 0, Math.sin(d * Math.PI / 180) * r), w = P(z.at), l = P(z.look); z.warp = w; z.face = Math.atan2(l.z - w.z, l.x - w.x); z.dist ??= 14; }
@@ -1456,6 +1456,7 @@ function snowman(scarf) {
   const scarves = [0xd94b4b, 0x2f6d4f, 0x3d5bb0, 0xe0b84a, 0xb04ad9], walkers = [];
   (EU ? [ZONES.dresden, ZONES.berlin] : Object.values(ZONES).slice(0, 2)).forEach((z, zi) => walkers.push({ z, off: 1.6, ph: zi * 2, sp: .045 })); // 길마다 한 명씩만 왕복
   walkers.forEach((w, i) => { w.g = snowman(scarves[i % scarves.length]); w.prev = new THREE.Vector3(); });
+  if (new URLSearchParams(location.search).get('rec') === 'md') walkers.forEach(w => w.g.visible = false); // 쇼츠: 눈사람이 가리지 않게
   const side = new THREE.Vector3();
   tickers.push(d => { const t = performance.now() / 1000; for (const w of walkers) {
     const g = w.g; w.prev.copy(g.position);
