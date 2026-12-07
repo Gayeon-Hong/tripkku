@@ -2086,9 +2086,9 @@ document.getElementById('view').onclick = () => { viewI = (viewI + 1) % VIEWS.le
 document.getElementById('zin').onclick = () => setDist(camDist / 1.4);
 document.getElementById('zout').onclick = () => setDist(camDist * 1.4);
 document.getElementById('zall').onclick = () => { camPan.set(0, 0, 0); if (camDist > 60) { setDist(11); camPitch = .42; } else { setDist(92); camPitch = 1.05; } }; // 🗺 한 번 더 누르면 원래대로
-window.goZone = k => goZone(k); // 녹화 스크립트가 숨은 자리(mdview)로 갈 때 씀
+window.goZone = k => goZone(k); let camLift = 0; window.camSet = (p, d, u = 0) => { camPitch = p; setDist(d); camLift = u; }; // 녹화용: 시선을 위로 들어 나는 화면 아래, 건물은 가운데 // 녹화 스크립트가 숨은 자리(mdview)로 갈 때 씀
 function goZone(k) {
-  const z = ZONES[k] || KSPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); const fa = z.face ?? z.ang; camYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa)); if (me) me.body.rotation.y = Math.atan2(Math.cos(fa), Math.sin(fa)); // 나도 보는 쪽을 봄 camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true);
+  const z = ZONES[k] || KSPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); const fa = z.face ?? z.ang; camYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa)); if (me) me.body.rotation.y = Math.atan2(Math.cos(fa), Math.sin(fa)); camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true); // 나도 보는 쪽을 봄
 }
 document.querySelectorAll('#warp button').forEach(b => b.onclick = () => goZone(b.dataset.z));
 // 🚋 트램: 탈지 물어보고, 고른 도시로 데려다준다(화면이 어두워졌다 밝아지는 사이 이동)
@@ -2206,7 +2206,7 @@ function frame() {
   camTarget.copy(player.position).add(camPan);
   camPos.set(Math.sin(camYaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + 1.5, Math.cos(camYaw) * Math.cos(pitch) * dist).add(camTarget);
   camera.position.lerp(camPos, t < .5 ? 1 : .12);
-  camera.lookAt(tmp.copy(camTarget).setY(camTarget.y + 1.6));
+  camera.lookAt(tmp.copy(camTarget).setY(camTarget.y + 1.6 + camLift));
   scene.fog.near = (45 + dist) * (env.fog ?? 1) * .8 + 4; scene.fog.far = (150 + dist * 2.2) * (env.fog ?? 1);
   moon.position.copy(camTarget).add(new THREE.Vector3(-30, 50, 20)); moon.target.position.copy(camTarget);
   // 눈
