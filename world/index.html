@@ -106,7 +106,7 @@ const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 10
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.5, 0.95); composer.addPass(bloom);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.5, 0.95); composer.addPass(bloom); if (new URLSearchParams(location.search).get('rec') === 'md') bloom.strength = .5; // 쇼츠 녹화: 빛번짐 줄임
 composer.addPass(new OutputPass());
 // 안전망: 불러온 모델의 법선이 길이 0·NaN 이면 빛 번짐(bloom)이 NaN 을 퍼뜨려 화면이 통째로 검게 깜빡인다 → 위쪽 법선으로 바꿔 둔다
 { const parse = GLTFLoader.prototype.parse;
@@ -184,14 +184,14 @@ const KZONES = {
   },
 };
 // 존은 아니고 순간이동 자리만: at = 서는 곳 [각도°, 반지름], look = 바라보는 곳
-const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [214, 70], look: [200, 72], dist: 10 }, seoulst: { short: '🚉 서울역', at: [40, 42], look: [40, 58] } }, // 언 한강 위에서 옆으로 아치 다리
+const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [214, 70], look: [200, 72], dist: 10 }, seoulst: { short: '🚉 서울역', at: [40, 42], look: [40, 58] }, mdview: { hide: true, at: [0, 18], look: [0, 55], dist: 12 } }, // mdview: 명동 파사드를 길 건너 비스듬히 보는 자리(쇼츠용, 버튼 없음) // 언 한강 위에서 옆으로 아치 다리
   suwon: { cafe: { short: '☕ 행리단길', at: [65, 43], look: [65, 57] }, yeongtong: { short: '🚇 영통역', at: [102, 45], look: [102, 57] },
     gwanggyo: { short: '🌊 광교호수공원', at: [345, 42], look: [345, 60] }, chicken: { short: '🍗 통닭거리', at: [315, 50.5], look: [300, 50.5], prop: [308, 57], dist: 9 } } }[SET] || {};
 for (const z of Object.values(KSPOTS)) { const P = ([d, r]) => new THREE.Vector3(Math.cos(d * Math.PI / 180) * r, 0, Math.sin(d * Math.PI / 180) * r), w = P(z.at), l = P(z.look); z.warp = w; z.face = Math.atan2(l.z - w.z, l.x - w.x); z.dist ??= 14; }
 if (KR) { // 제목·순간이동 버튼·뒤로 가기를 그 월드에 맞게
   document.title = `트립꾸 ${KR} 겨울 월드`;
   document.getElementById('title').innerHTML = `❄️ <span class="d">트립꾸 </span>${KR} 겨울 월드`;
-  document.getElementById('warp').innerHTML = Object.entries(KZONES[SET]).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('') + Object.entries(KSPOTS).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('');
+  document.getElementById('warp').innerHTML = Object.entries(KZONES[SET]).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('') + Object.entries(KSPOTS).filter(([, z]) => !z.hide).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('');
   const b = document.getElementById('back'); b.href = '../winter/'; b.textContent = '← 월드 고르기';
 }
 // ---------- 존 정의 (도시 3곳) ----------
@@ -733,6 +733,8 @@ function myeongdong() { // 명동 백화점(Meshy models/myeongdong.glb, 없으�
     for (const p of snow) { p[1] = (p[1] + p[2] * 1.4) % H; x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(p[0], p[1], p[2], p[2]); }
     const edge = Math.max(0, 1 - Math.min(t, Math.abs(t - 10), Math.abs(t - 16), Math.abs(t - 31), 36 - t) / .4); if (edge > 0) { x.fillStyle = `rgba(0,0,0,${edge * .8})`; x.fillRect(0, 0, W, H); } // 장면 바뀔 때 살짝 어둡게
     tex.needsUpdate = true; L.color.lerp(tint, Math.min(1, dt * 3));
+    if (bulbIM && MD_BULBS.length) { const on = Math.max(ease((t - 31) / .8), 1 - ease(t / .8)), c = new THREE.Color(); // 쇼 시작(0초)에 전구 꺼짐 → 마지막 인사(31초)에 다시 켜짐
+      if (on !== g.userData.bulbOn) { g.userData.bulbOn = on; for (const i of MD_BULBS) bulbIM.setColorAt(i, c.set(bulbData[i].c).multiplyScalar(2.5 * (.04 + .96 * on))); bulbIM.instanceColor.needsUpdate = true; } }
     const dim = t > 16 && t < 31 ? .03 : .25; for (const mt of bMats) mt.emissiveIntensity += (dim - mt.emissiveIntensity) * Math.min(1, dt * 2); hemiDim = t > 16.5 && t < 30.5;
     // ---- 따로 움직이는 3D 조각 ----
     if (FU) FU.uInv.value.copy(g.matrixWorld).invert();
@@ -748,9 +750,10 @@ function myeongdong() { // 명동 백화점(Meshy models/myeongdong.glb, 없으�
   for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(3, .5, .3), glow(0xffd27a, 1.2), -10 + i * 4, .9, 4.7, body); // 1층 쇼윈도 불빛(상자 건물일 때)
   return g;
 }
+const MD_BULBS = []; // 명동 전구 터널 전구 번호: 미디어 파사드 쇼가 시작하면 꺼짐
 function myeongdongStreet(z, out, side) { // 길 위 전구 터널(아치 6개)
   for (let t = .3; t < .78; t += .09) { const c = z.pos.clone().multiplyScalar(t);
-    const a = c.clone().addScaledVector(side, -3.4), b = c.clone().addScaledVector(side, 3.4); a.y = b.y = 4.4; lightString(a, b, -1.4, 16);
+    const a = c.clone().addScaledVector(side, -3.4), b = c.clone().addScaledVector(side, 3.4); a.y = b.y = 4.4; const i0 = bulbData.length; lightString(a, b, -1.4, 16); for (let i = i0; i < bulbData.length; i++) MD_BULBS.push(i);
     for (const p of [a, b]) mesh(new THREE.CylinderGeometry(.08, .1, 4.4), M(0x2b2f45, { metalness: .6 }), p.x, 2.2, p.z, scene); }
 }
 function namsan() { // 눈 덮인 남산 + N서울타워(불빛 색이 천천히 바뀜) + 사랑의 자물쇠 울타리
@@ -2081,6 +2084,7 @@ document.getElementById('view').onclick = () => { viewI = (viewI + 1) % VIEWS.le
 document.getElementById('zin').onclick = () => setDist(camDist / 1.4);
 document.getElementById('zout').onclick = () => setDist(camDist * 1.4);
 document.getElementById('zall').onclick = () => { camPan.set(0, 0, 0); if (camDist > 60) { setDist(11); camPitch = .42; } else { setDist(92); camPitch = 1.05; } }; // 🗺 한 번 더 누르면 원래대로
+window.goZone = k => goZone(k); // 녹화 스크립트가 숨은 자리(mdview)로 갈 때 씀
 function goZone(k) {
   const z = ZONES[k] || KSPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); const fa = z.face ?? z.ang; camYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa)); camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true);
 }
