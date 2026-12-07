@@ -2086,7 +2086,7 @@ document.getElementById('view').onclick = () => { viewI = (viewI + 1) % VIEWS.le
 document.getElementById('zin').onclick = () => setDist(camDist / 1.4);
 document.getElementById('zout').onclick = () => setDist(camDist * 1.4);
 document.getElementById('zall').onclick = () => { camPan.set(0, 0, 0); if (camDist > 60) { setDist(11); camPitch = .42; } else { setDist(92); camPitch = 1.05; } }; // 🗺 한 번 더 누르면 원래대로
-window.goZone = k => goZone(k); let camLift = 0; window.camSet = (p, d, u = 0) => { camPitch = p; setDist(d); camLift = u; }; // 녹화용: 시선을 위로 들어 나는 화면 아래, 건물은 가운데 // 녹화 스크립트가 숨은 자리(mdview)로 갈 때 씀
+window.goZone = k => goZone(k); let camLift = 0; window.camSet = (p, d, u = 0, yo = 0) => { camPitch = p; setDist(d); camLift = u; camYaw += yo; if (me) me.body.rotation.y += yo; }; // 녹화용: 시선을 위로 들어 나는 화면 아래, 건물은 가운데 // 녹화 스크립트가 숨은 자리(mdview)로 갈 때 씀
 function goZone(k) {
   const z = ZONES[k] || KSPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); const fa = z.face ?? z.ang; camYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa)); if (me) me.body.rotation.y = Math.atan2(Math.cos(fa), Math.sin(fa)); camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true); // 나도 보는 쪽을 봄
 }
