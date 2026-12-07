@@ -800,11 +800,15 @@ function gwanghwamunRoad(z, out, side) { // 광화문 바로 앞 큰길(율곡�
     mesh(new THREE.BoxGeometry(1.8, .7, 4), M(cols[i % 6], { metalness: .5, roughness: .4 }), 0, .55, 0, c);
     mesh(new THREE.BoxGeometry(1.6, .6, 2.2), M(0x1a2030, { metalness: .6, roughness: .2 }), 0, 1.2, -.2, c);
     for (const sx of [-.6, .6]) { mesh(new THREE.BoxGeometry(.4, .2, .05), glow(0xfff4dc, 3), sx, .6, 2.02, c); mesh(new THREE.BoxGeometry(.4, .18, .05), glow(0xff2a2a, 2.4), sx, .65, -2.02, c); }
-    c.rotation.y = dir > 0 ? 0 : Math.PI; cars.push({ c, dir, x: dir > 0 ? 2.1 : -2.1, off: i * 23 % LEN, v: 6 + (i * 7 % 4) }); }
-  // 횡단보도 앞에서는 잠깐씩 신호에 멈춤(20초 중 앞 5초는 보행 신호)
+    const mats = []; c.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; mats.push(o.material); } });
+    c.rotation.y = dir > 0 ? 0 : Math.PI; cars.push({ c, mats, dir, x: dir > 0 ? 2.1 : -2.1, off: (i >> 1) * 22.5 + (i & 1) * 9, v: 6 + (i * 7 % 4) }); }
+  // 횡단보도 앞에서는 잠깐씩 신호에 멈춤(20초 중 앞 5초는 보행 신호). 앞차를 뚫고 지나가지 않고 뒤에 줄 섬. 길 끝에선 서서히 사라짐.
   let t0 = 0; tickers.push(d => { t0 += d; const walk = t0 % 20 < 5;
     for (const k of cars) { const ahead = LEN / 2 - k.off; // 횡단보도까지 남은 거리(양수 = 아직 안 건넘)
-      if (!(walk && ahead > 4.4 && ahead < 7)) k.off = (k.off + k.v * d) % LEN;
+      let gap = LEN; for (const q of cars) if (q !== k && q.dir === k.dir) gap = Math.min(gap, (q.off - k.off + LEN) % LEN || LEN);
+      let step = walk && ahead > 4.4 && ahead < 7 ? 0 : k.v * d; step = Math.max(0, Math.min(step, gap - 5.5));
+      k.off = (k.off + step) % LEN;
+      const e = Math.min(1, Math.min(k.off, LEN - k.off) / 6); for (const m of k.mats) m.opacity = e; k.c.visible = e > .02;
       k.c.position.set(k.x, 0, k.dir * (k.off - LEN / 2)); } });
 }
 // 탑 야경: 모델 표면에 창문 불빛·색 조명을 셰이더로 바로 입힘(빛 덩어리를 따로 씌우지 않아 모양 그대로) + 꼭대기 빨간 항공등
@@ -890,6 +894,38 @@ if (SET === 'seoul') {
   for (let i = 0; i < N; i++) { const a = i / N * 6.283 + Math.random() * .05, r = 82 + Math.random() * 9, h = 8 + Math.random() * 24;
     o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.scale.set(4 + Math.random() * 5, h, 4 + Math.random() * 4); o.rotation.y = -a; o.updateMatrix(); city.setMatrixAt(i, o.matrix); }
   if (KR) scene.add(city);
+  // 서울 풍경: 한강(얼음 강 + 불 켜진 아치 다리) · 63빌딩 · 관악산(꼭대기 기상 레이더) · 광화문 뒤 북악산
+  const S = new THREE.Group(); S.userData.noLift = S.userData.noCol = true; scene.add(S);
+  const at = (a, r, y = 0) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), D = Math.PI / 180;
+  const HA0 = 172 * D, HA1 = 262 * D, R0 = 67, R1 = 77; // 롯데(145°)와 광화문(280°) 사이 빈 쪽
+  const river = mesh(new THREE.RingGeometry(R0, R1, 64, 1, -HA1, HA1 - HA0), M(0x0e1a3a, { roughness: .05, metalness: .7, emissive: 0x1a4a9a, emissiveIntensity: .9 }), 0, .05, 0, S);
+  river.rotation.x = -Math.PI / 2; river.castShadow = false;
+  const NL = 60, bank = new THREE.InstancedMesh(new THREE.SphereGeometry(.18, 6, 4), glow(0xffd59a, 3), NL * 2), o2 = new THREE.Object3D(); // 강변 가로등 불빛
+  for (let i = 0; i < NL; i++) for (const [k, r] of [[0, R0 - .6], [1, R1 + .6]]) { o2.position.copy(at(HA0 + (HA1 - HA0) * (i + .5) / NL, r, 1.6)); o2.updateMatrix(); bank.setMatrixAt(i * 2 + k, o2.matrix); }
+  S.add(bank);
+  for (const [a, col] of [[200 * D, 0x8ac8ff], [240 * D, 0xc08aff]]) { // 아치 다리 두 개
+    const b = new THREE.Group(); b.position.copy(at(a, (R0 + R1) / 2)); b.rotation.y = -a; S.add(b); // 안: x = 강을 건너는 방향
+    mesh(new THREE.BoxGeometry(R1 - R0 + 6, .5, 3.2), M(0x5a6078), 0, 1.6, 0, b);
+    for (const x of [-3, 3]) mesh(new THREE.BoxGeometry(.9, 1.6, 2.4), M(0x4a5068), x, .8, 0, b);
+    const am = glow(col, 2.4); for (const z of [-1.5, 1.5]) { mesh(new THREE.TorusGeometry(8, .16, 6, 40, Math.PI), am, 0, 1.8, z, b).scale.y = .4; // 낮고 넓은 아치(한강 다리)
+      for (let x = -6; x <= 6; x += 2) mesh(new THREE.BoxGeometry(.06, 3.2 * Math.sqrt(1 - x * x / 64) - .2, .06), am, x, 1.9 + 1.6 * Math.sqrt(1 - x * x / 64), z, b); }
+    for (let x = -7; x <= 7; x += 1.4) for (const z of [-1.55, 1.55]) mesh(new THREE.SphereGeometry(.1, 6, 4), glow(0xfff4dc, 3), x, 2.1, z, b);
+  }
+  { const p = at(186 * D, 81); // 63빌딩: 강 건너 금빛 유리 빌딩
+    const gm = new THREE.MeshStandardMaterial({ color: 0x8a6420, metalness: .8, roughness: .3, emissive: 0xffc860, emissiveMap: tex, emissiveIntensity: .9 });
+    const t = mesh(new THREE.BoxGeometry(5, 34, 3.4), gm, p.x, 17, p.z, S); t.rotation.y = -186 * D;
+    mesh(new THREE.SphereGeometry(.3, 8, 6), glow(0xff3a3a, 3), p.x, 34.5, p.z, S); }
+  const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+  const peak = (a, r, h, w) => { // 눈 덮인 바위산: 울퉁불퉁한 원뿔, 위쪽은 하얗게
+    const g = new THREE.ConeGeometry(w, h, 9, 4), pos = g.attributes.position, cl = [], c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / h + .5, j = (Math.sin(i * 12.9898) * 43758.5453 % 1) * w * .12 * (1 - y);
+      pos.setXYZ(i, pos.getX(i) + j, pos.getY(i), pos.getZ(i) - j); c.set(y > .45 ? 0xdfe6f5 : 0x4a5068); cl.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals();
+    const p = at(a, r, h / 2 - 2); return mesh(g, rockM, p.x, p.y, p.z, S); };
+  for (const [a, r, h, w] of [[226, 112, 40, 26], [212, 118, 30, 22], [240, 116, 32, 24], [200, 124, 22, 20], [252, 122, 24, 20]]) peak(a * D, r, h, w).castShadow = false; // 관악산
+  { const p = at(226 * D, 112); mesh(new THREE.SphereGeometry(1.8, 16, 10), glow(0xeef4ff, 1.4), p.x, 38.6, p.z, S); // 꼭대기 기상 레이더(흰 공)
+    const tip = mesh(new THREE.SphereGeometry(.45, 8, 6), glow(0xff3a3a, 3), p.x, 40.8, p.z, S); tip.onBeforeRender = () => { tip.material.emissiveIntensity = 1.5 + Math.sin(performance.now() / 400) * 1.5; }; }
+  for (const [a, r, h, w] of [[-84, 112, 30, 26], [-70, 120, 24, 22], [-98, 118, 22, 20]]) peak(a * D, r, h, w).castShadow = false; // 북악산·인왕산(광화문 뒤)
 }
 if (SET === 'suwon') {
   const N = 110, R = 76, seg = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), K_STONE2, N), mer = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), K_STONE, N * 3), o = new THREE.Object3D(), L = 6.283 * R / N;
