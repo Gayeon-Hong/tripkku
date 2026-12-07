@@ -165,21 +165,21 @@ const SET = new URLSearchParams(location.search).get('set'), KR = { seoul: '서�
 // ---------- 한국 겨울 월드 존 (?set=seoul|suwon). back = 광장 중심에서 랜드마크까지 거리 ----------
 const KZONES = {
   seoul: {
-    gwanghwamun: { ang: -Math.PI * 4 / 9, back: 15, short: '🏯 광화문', name: '🇰🇷 서울 · 광화문',
+    gwanghwamun: { ang: -Math.PI * 4 / 9, back: 15, h: 15, short: '🏯 광화문', name: '🇰🇷 서울 · 광화문',
       text: '경복궁의 정문. 겨울밤엔 광화문 광장에 크리스마스 마켓이 열리고, 세종대왕 동상 뒤로 문이 환하게 빛나요.' },
     myeongdong: { ang: 0, back: 13, short: '🛍️ 명동', extra: myeongdongStreet, name: '🇰🇷 서울 · 명동',
       text: '백화점 벽 전체가 커다란 화면이 되는 미디어 파사드! 길 위로 전구 터널이 이어져요. 손에는 붕어빵이랑 호떡.' },
-    namsan: { ang: Math.PI * 4 / 9, back: 19, short: '🗼 남산타워', name: '🇰🇷 서울 · N서울타워',
+    namsan: { ang: Math.PI * 4 / 9, back: 19, h: 42, short: '🗼 남산타워', name: '🇰🇷 서울 · N서울타워',
       text: '남산 꼭대기에 선 236m 탑. 밤마다 탑 불빛 색이 바뀌어요. 울타리엔 사랑의 자물쇠가 주렁주렁!' },
-    lotte: { ang: Math.PI * 29 / 36, back: 17, short: '🏙️ 롯데타워', noMarket: true, extra: lottePlaza, name: '🇰🇷 서울 · 롯데월드타워',
+    lotte: { ang: Math.PI * 29 / 36, back: 17, h: 64, short: '🏙️ 롯데타워', noMarket: true, extra: lottePlaza, name: '🇰🇷 서울 · 롯데월드타워',
       text: '555m, 한국에서 제일 높은 건물. 타워 앞 아이스링크에서 스케이트 타고, 옆에 선 큰 트리도 구경해요.' },
   },
   suwon: {
-    paldalmun: { ang: -Math.PI / 2, back: 20, short: '🏯 팔달문', name: '🇰🇷 수원 · 팔달문',
+    paldalmun: { ang: -Math.PI / 2, back: 20, h: 13, short: '🏯 팔달문', name: '🇰🇷 수원 · 팔달문',
       text: '수원 화성의 남쪽 문. 문 앞을 반달 모양 성벽(옹성)이 한 번 더 감싸 지켜요. 화성은 1796년에 다 지었어요.' },
-    haenggung: { ang: Math.PI / 6, back: 13, short: '🏮 화성행궁', name: '🇰🇷 수원 · 화성행궁',
+    haenggung: { ang: Math.PI / 6, back: 13, h: 9, short: '🏮 화성행궁', name: '🇰🇷 수원 · 화성행궁',
       text: '정조 임금이 수원에 올 때 머물던 궁. 겨울밤 마당에 청사초롱이 켜져요.' },
-    hwahongmun: { ang: Math.PI * 5 / 6, back: 14, short: '🌉 화홍문', name: '🇰🇷 수원 · 화홍문 · 방화수류정',
+    hwahongmun: { ang: Math.PI * 5 / 6, back: 14, h: 10, short: '🌉 화홍문', name: '🇰🇷 수원 · 화홍문 · 방화수류정',
       text: '수원천 위 일곱 무지개 다리(화홍문)와 언덕 위 정자 방화수류정. 꽁꽁 언 개울 따라 다리 밑으로 걸어 봐요.' },
   },
 };
@@ -946,12 +946,14 @@ for (const [key, z] of Object.entries(ZONES)) {
   if (g.userData.tick) tickers.push(g.userData.tick);
   addCol(g.position.x, g.position.z, 9);
   // models/<도시>.glb 가 있으면 절차 모델 대신 사용 (Meshy에서 만든 것)
-  if (EU) loader.load(`models/${key}.glb`, gl => {
+  // 한국: models/<존>.glb 를 넣으면(h = 높이) 코드로 지은 건물 대신 쓴다. 없으면 그대로
+  if (EU || z.h) loader.load(`models/${key}.glb`, gl => {
     const m = gl.scene, box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
-    m.scale.setScalar(22 / size.y);
+    m.scale.setScalar((z.h ?? 22) / size.y);
     const b2 = new THREE.Box3().setFromObject(m); m.position.y -= b2.min.y;
     m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.glb = true; } });
     if (key === 'dresden') paintFrauenkirche(m);
+    if (KR) m.traverse(o => { const mt = o.material; if (o.isMesh && mt?.map) { mt.emissive = new THREE.Color(0xfff0dc); mt.emissiveMap = mt.map; mt.emissiveIntensity = .3; mt.metalness = 0; } }); // 밤에도 무늬가 보이게
     g.clear(); g.add(m); scheduleCollision(); g.userData.tick && tickers.splice(tickers.indexOf(g.userData.tick), 1);
     const tree = m.getObjectByName('tree');
     if (tree) { // 프라하 모델 트리는 색만 있어서 전구 + 별을 감아줌
