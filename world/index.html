@@ -1498,6 +1498,7 @@ if (SET !== 'suwon') {
     if (bunny.pet && me) { const tp = me.root.position, tx = tp.x - 1.6, tz = tp.z + .8, dx = tx - P.x, dz = tz - P.z, dl = Math.hypot(dx, dz); // 펫: 나를 졸졸
       if (dl > 30) { P.x = tx; P.z = tz; } else if (dl > .35) { const st = Math.min(dl, d * (dl > 4 ? 7.5 : 4.5)); P.x += dx / dl * st; P.z += dz / dl * st; moving = true; bun.rotation.y = THREE.MathUtils.lerp(bun.rotation.y, Math.atan2(dx, dz), .2); hop += d * 10; }
       else bun.rotation.y = THREE.MathUtils.lerp(bun.rotation.y, Math.atan2(tp.x - P.x, tp.z - P.z), .1);
+      if (window.__cheer && dl < 2.5) { const ry = me.body.rotation.y; P.x = THREE.MathUtils.lerp(P.x, tp.x + Math.cos(ry) * 1.5, .1); P.z = THREE.MathUtils.lerp(P.z, tp.z - Math.sin(ry) * 1.5, .1); bun.rotation.y = ry; hop += d * 9; P.y = surfaceAt(P.x, P.z); body.position.y = Math.abs(Math.sin(hop + 1)) * .5 * CS; return; } // 쇼츠: 내 옆에서 같이 방방
       P.y = surfaceAt(P.x, P.z); body.position.y = moving ? Math.abs(Math.sin(hop)) * .45 * CS : 0; return; }
     if (near) { bun.rotation.y = Math.atan2(near.x - P.x, near.z - P.z); hop += d * 9; } // 반가워서 제자리 폴짝
     else if (rest > 0) { rest -= d; hop = 0; }
@@ -2086,13 +2087,13 @@ document.getElementById('zout').onclick = () => setDist(camDist * 1.4);
 document.getElementById('zall').onclick = () => { camPan.set(0, 0, 0); if (camDist > 60) { setDist(11); camPitch = .42; } else { setDist(92); camPitch = 1.05; } }; // 🗺 한 번 더 누르면 원래대로
 window.goZone = k => goZone(k); // 녹화 스크립트가 숨은 자리(mdview)로 갈 때 씀
 function goZone(k) {
-  const z = ZONES[k] || KSPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); const fa = z.face ?? z.ang; camYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa)); camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true);
+  const z = ZONES[k] || KSPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); const fa = z.face ?? z.ang; camYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa)); if (me) me.body.rotation.y = Math.atan2(Math.cos(fa), Math.sin(fa)); // 나도 보는 쪽을 봄 camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true);
 }
 document.querySelectorAll('#warp button').forEach(b => b.onclick = () => goZone(b.dataset.z));
 // 🚋 트램: 탈지 물어보고, 고른 도시로 데려다준다(화면이 어두워졌다 밝아지는 사이 이동)
 const toCity = k => { const n = ZONES[k].name.split(' · ')[0], c = n.charCodeAt(n.length - 1) - 0xAC00; return n + (c >= 0 && c % 28 && c % 28 !== 8 ? '으로' : '로'); }; // 베를린으로 / 프라하로
 const rideBox = document.getElementById('ride'), fadeEl = document.getElementById('fade'), tramBtn = document.getElementById('tramBtn');
-let tramNear = null;
+let tramNear = null, cheerT = 0;
 function askRide(from) {
   rideBox.querySelector('b').textContent = '🚋 트램 타고 갈까요?'; const span = rideBox.querySelector('span'); span.textContent = '';
   for (const k of Object.keys(ZONES)) if (k !== from) { const b = document.createElement('button'); b.textContent = toCity(k); b.onclick = () => ride(k); span.append(b); }
@@ -2180,6 +2181,7 @@ function frame() {
     { const [pu, pv] = toUV(P.x, P.z), lim = castleGround(P.x, P.z) != null || stairH(P.x, P.z) != null || (EU && pu > 40 && pu <= 102 + CASTLE.back && Math.abs(pv) < 38) ? 400 : 64; /* 언덕은 성 바위 앞(u≈120)까지 — 예전엔 반지름 99에서 막혀 트램 너머로 못 갔다(언덕 끝은 castleStepOk 가 막음) */ if (P.length() > lim) P.setLength(lim); }
     { const gy = surfaceAt(P.x, P.z); P.y = gy > P.y + .3 ? THREE.MathUtils.lerp(P.y, gy, Math.min(1, d * 10)) : gy; } // 높은 턱은 폴짝 올라가듯
     if (!ice) { me.body.position.y = Math.abs(Math.sin(walkT)) * .18; me.body.rotation.z = Math.sin(walkT) * .08; } else me.body.position.y = 0;
+    if (window.__cheer && !walkT) { cheerT += d * 8; me.body.position.y = Math.abs(Math.sin(cheerT)) * .5; } // 신나서 제자리 방방(쇼츠 녹화용)
     player.position.copy(P); net.send(false);
   }
   // 다른 가족: 받은 위치로 부드럽게 걸어간다
