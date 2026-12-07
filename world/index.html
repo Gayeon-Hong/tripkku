@@ -186,7 +186,7 @@ const KZONES = {
 if (KR) { // 제목·순간이동 버튼·뒤로 가기를 그 월드에 맞게
   document.title = `트립꾸 ${KR} 겨울 월드`;
   document.getElementById('title').innerHTML = `❄️ <span class="d">트립꾸 </span>${KR} 겨울 월드`;
-  document.getElementById('warp').innerHTML = Object.entries(KZONES[SET]).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('');
+  document.getElementById('warp').innerHTML = Object.entries(KZONES[SET]).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('') + (SET === 'seoul' ? '<button data-z="hangang">🌉 한강</button>' : '');
   const b = document.getElementById('back'); b.href = '../winter/'; b.textContent = '← 월드 고르기';
 }
 // ---------- 존 정의 (도시 3곳) ----------
@@ -2011,8 +2011,9 @@ document.getElementById('view').onclick = () => { viewI = (viewI + 1) % VIEWS.le
 document.getElementById('zin').onclick = () => setDist(camDist / 1.4);
 document.getElementById('zout').onclick = () => setDist(camDist * 1.4);
 document.getElementById('zall').onclick = () => { camPan.set(0, 0, 0); if (camDist > 60) { setDist(11); camPitch = .42; } else { setDist(92); camPitch = 1.05; } }; // 🗺 한 번 더 누르면 원래대로
+const SPOTS = { hangang: { ang: 220 * Math.PI / 180, warp: new THREE.Vector3(Math.cos(220 * Math.PI / 180) * 61, 0, Math.sin(220 * Math.PI / 180) * 61), dist: 24 } }; // 존은 아니고 순간이동 자리만(한강 둔치)
 function goZone(k) {
-  const z = ZONES[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); camYaw = Math.atan2(-Math.cos(z.ang), -Math.sin(z.ang)); camPitch = .3; if (camDist > 30) setDist(11); tapTo = null; camPan.set(0, 0, 0); net.send(true);
+  const z = ZONES[k] || SPOTS[k]; (me ? me.root : player).position.copy(z.warp || z.pos.clone().multiplyScalar(.6)); camYaw = Math.atan2(-Math.cos(z.ang), -Math.sin(z.ang)); camPitch = .3; if (camDist > 30) setDist(11); if (z.dist) setDist(z.dist); tapTo = null; camPan.set(0, 0, 0); net.send(true);
 }
 document.querySelectorAll('#warp button').forEach(b => b.onclick = () => goZone(b.dataset.z));
 // 🚋 트램: 탈지 물어보고, 고른 도시로 데려다준다(화면이 어두워졌다 밝아지는 사이 이동)
