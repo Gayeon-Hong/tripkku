@@ -755,16 +755,26 @@ function myeongdongStreet(z, out, side) { // 길 위 전구 터널(아치 6개)
   for (let t = .3; t < .78; t += .09) { const c = z.pos.clone().multiplyScalar(t);
     const a = c.clone().addScaledVector(side, -3.4), b = c.clone().addScaledVector(side, 3.4); a.y = b.y = 4.4; const i0 = bulbData.length; lightString(a, b, -1.4, 16); for (let i = i0; i < bulbData.length; i++) MD_BULBS.push(i);
     for (const p of [a, b]) mesh(new THREE.CylinderGeometry(.08, .1, 4.4), M(0x2b2f45, { metalness: .6 }), p.x, 2.2, p.z, scene); }
-  // 폭죽: 파사드 쇼 시계(36초)에 맞춰 백화점 위로 터짐(리본 풀릴 때 + 마지막 인사)
-  const SH = [9.6, 10.3, 31, 31.5, 32.1, 32.6, 33.2, 33.8, 34.4], NP = 90, fw = SH.map((t0, i) => ({ t0, c: z.pos.clone().addScaledVector(out, 16).addScaledVector(side, ((i * 7) % 5 - 2) * 7).setY(12 + (i * 5) % 4 * 1.5),
-    col: new THREE.Color().setHSL([.0, .12, .58, .83, .95][i % 5], 1, .6), v: Array.from({ length: NP }, () => new THREE.Vector3().randomDirection().multiplyScalar(5 + Math.random() * 2)) }));
-  const pos = new Float32Array(SH.length * NP * 3), colA = new Float32Array(pos.length), geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 1.1, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
+  // 폭죽: 파사드 쇼 시계(36초)에 맞춰 백화점 양옆 위로(리본 풀릴 때 + 마지막 인사). 불꽃 하나 = 올라가는 꼬리 → 터짐(꼬리 달린 별, 끝에 반짝)
+  const SH = [9.2, 9.7, 10.3, 30.6, 31, 31.5, 31.9, 32.4, 32.8, 33.4, 33.9, 34.5], NP = 130, HUE = [.0, .12, .58, .83, .95, .1];
+  const fw = SH.map((t0, i) => { const willow = i % 3 === 2; return { t0, willow, c: z.pos.clone().addScaledVector(out, 9).addScaledVector(side, (i % 2 ? 1 : -1) * (9 + (i * 7) % 3 * 2.5)).setY(13 + (i * 5) % 4 * 1.5),
+    col: willow ? new THREE.Color(1, .72, .3) : new THREE.Color().setHSL(HUE[i % 6], 1, .62), v: Array.from({ length: NP }, () => new THREE.Vector3().randomDirection().multiplyScalar((willow ? 5 : 6.5) * (.85 + Math.random() * .25))), ph: Array.from({ length: NP }, () => Math.random() * 6.28) }; });
+  const N = SH.length * (NP + 1), hp = new Float32Array(N * 3), hc = new Float32Array(N * 3), lp = new Float32Array(N * 6), lc = new Float32Array(N * 6);
+  const hg = new THREE.BufferGeometry(), lg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(hp, 3)); hg.setAttribute('color', new THREE.BufferAttribute(hc, 3)); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3));
+  const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.25, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+  const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true };
+  for (const o of [new THREE.Points(hg, new THREE.PointsMaterial({ size: .75, map: dotTex, ...add })), new THREE.LineSegments(lg, new THREE.LineBasicMaterial(add))]) { o.frustumCulled = false; scene.add(o); }
+  const at = (f, v, q, o) => { const e = (1 - Math.exp(-q * 2.6)), g = f.willow ? 2.2 : 1.1; return o.set(f.c.x + v.x * e, f.c.y + v.y * e - g * q * q, f.c.z + v.z * e); }, A = new THREE.Vector3(), B = new THREE.Vector3();
+  const put = (k, a, b, r, gg, bb, ta) => { hp.set([a.x, a.y, a.z], k * 3); hc.set([r, gg, bb], k * 3); lp.set([a.x, a.y, a.z, b.x, b.y, b.z], k * 6); lc.set([r, gg, bb, r * ta, gg * ta, bb * ta], k * 6); };
   tickers.push(() => { const t = (performance.now() / 1000) % 36; let k = 0;
-    for (const f of fw) { const q = t - f.t0, on = q > 0 && q < 2.2, a = on ? Math.pow(1 - q / 2.2, .8) : 0, e = 1 - Math.exp(-q * 2.2);
-      for (const v of f.v) { pos[k] = f.c.x + v.x * e; pos[k + 1] = f.c.y + v.y * e - (on ? q * q * .8 : 999); pos[k + 2] = f.c.z + v.z * e; colA[k] = f.col.r * a * 2; colA[k + 1] = f.col.g * a * 2; colA[k + 2] = f.col.b * a * 2; k += 3; } }
-    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; });
+    for (const f of fw) { const r = t - f.t0, q = r - .7, life = f.willow ? 3.2 : 2.4;
+      if (r > 0 && r < .7) { const u = r / .7, y = 3 + (f.c.y - 3) * (1 - (1 - u) * (1 - u)); put(k, A.set(f.c.x, y, f.c.z), B.set(f.c.x, y - 1.6 * (1 - u) - .3, f.c.z), 1.6, 1.3, 1, .25); } else put(k, A.set(0, -999, 0), A, 0, 0, 0, 0); // 올라가는 불꽃
+      k++;
+      for (let n = 0; n < NP; n++) { if (!(q > 0 && q < life)) { put(k++, A.set(0, -999, 0), A, 0, 0, 0, 0); continue; }
+        const fade = Math.pow(1 - q / life, 1.2), flash = Math.max(0, 1 - q / .12), tw = q > life * .55 ? (Math.sin(f.ph[n] * 9 + q * 38) > .2 ? 1.4 : .15) : 1, s = 3 * fade * tw;
+        at(f, f.v[n], q, A); at(f, f.v[n], Math.max(0, q - (f.willow ? .35 : .16)), B);
+        put(k++, A, B, (f.col.r + flash) * s, (f.col.g + flash) * s, (f.col.b + flash) * s, .1); } }
+    hg.attributes.position.needsUpdate = hg.attributes.color.needsUpdate = lg.attributes.position.needsUpdate = lg.attributes.color.needsUpdate = true; });
 }
 function namsan() { // 눈 덮인 남산 + N서울타워(불빛 색이 천천히 바뀜) + 사랑의 자물쇠 울타리
   const g = new THREE.Group();
