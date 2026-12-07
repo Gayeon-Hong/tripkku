@@ -9,3 +9,4 @@ Thumbs.db
 *.pem
 *.key
 supabase-service-role.*
+world/models/meshy_output/
