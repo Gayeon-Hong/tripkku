@@ -161,7 +161,7 @@ const ground = mesh(new THREE.CircleGeometry(95, 64), M(0xaab6dc, { roughness: 1
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 scene.add(ground);
 
-const SET = new URLSearchParams(location.search).get('set'), KR = { seoul: '서울', suwon: '수원', singapore: '싱가포르' }[SET], EU = !KR, SG = SET === 'singapore';
+const SET = new URLSearchParams(location.search).get('set'), KR = { seoul: '서울', suwon: '수원', singapore: '싱가포르', japan: '일본' }[SET], EU = !KR, SG = SET === 'singapore', JP = SET === 'japan';
 if (SG) { ground.material.color.set(0x6a7090); snow.visible = false; } // 싱가포르: 눈 대신 어두운 돌바닥, 눈 안 옴 // ?set=seoul|suwon = 한국 겨울 월드(같은 코드, 랜드마크만 다름)
 // ---------- 한국 겨울 월드 존 (?set=seoul|suwon). back = 광장 중심에서 랜드마크까지 거리 ----------
 const KZONES = {
@@ -183,6 +183,14 @@ const KZONES = {
     hwahongmun: { ang: Math.PI * 5 / 6, back: 14, h: 10, short: '🌉 화홍문', name: '🇰🇷 수원 · 화홍문 · 방화수류정',
       text: '수원천 위 일곱 무지개 다리(화홍문)와 언덕 위 정자 방화수류정. 꽁꽁 언 개울 따라 다리 밑으로 걸어 봐요.' },
   },
+  japan: { // 일본 세 도시: 삿포로(시계탑 + 스스키노 닛카 간판) · 오사카(도톤보리 글리코상) · 도쿄(도쿄타워)
+    sapporo: { ang: -Math.PI / 2, back: 14, h: 11, short: '🕰️ 삿포로 시계탑', name: '🇯🇵 삿포로 · 시계탑',
+      text: '1878년에 지은 하얀 나무 건물. 지금도 정각마다 종이 울려요. 겨울엔 오도리 공원에 크리스마스 마켓이 열려요.' },
+    osaka: { ang: Math.PI / 6, back: 16, h: 14, dist: 20, extra: dotonbori, short: '🏃 오사카 글리코상', name: '🇯🇵 오사카 · 도톤보리 글리코상',
+      text: '도톤보리 강가의 만세 하는 달리기 선수 간판. 에비스 다리 위에서 똑같이 만세 포즈로 사진 찍는 게 국룰!' },
+    tokyo: { ang: Math.PI * 5 / 6, back: 18, h: 40, dist: 34, short: '🗼 도쿄타워', name: '🇯🇵 도쿄 · 도쿄타워',
+      text: '333m 빨강·하양 철탑. 겨울밤엔 따뜻한 주황빛으로 켜지고, 아래 광장엔 크리스마스 마켓이 열려요.' },
+  },
   singapore: { // 실제 지도처럼: 마리나 베이를 사이에 두고 MBS ↔ 멀라이언(강 하구), 싱가포르강 상류에 클라키, MBS 옆 가든스 바이 더 베이. 쥬얼 창이(비행기)·센토사·F1 은 순간이동 자리
     mbs: { ang: -Math.PI / 2, back: 22, h: 26, dist: 50, noMarket: true, short: '🏨 마리나베이샌즈', name: '🇸🇬 싱가포르 · 마리나 베이 샌즈',
       text: '호텔 세 동 꼭대기를 배 모양 스카이파크가 이어요. 57층 인피니티 풀! 밤엔 베이 위로 빛과 물의 쇼가 열려요.' },
@@ -196,11 +204,12 @@ const KZONES = {
 const KSPOTS = { seoul: { hangang: { short: '🌉 한강', at: [214, 70], look: [200, 72], dist: 10 }, seoulst: { short: '🚉 서울역', at: [40, 42], look: [40, 58] }, mdview: { hide: true, at: [0, 4], look: [0, 55], dist: 34 } }, // mdview: 명동 파사드를 길 건너 비스듬히 보는 자리(쇼츠용, 버튼 없음) // 언 한강 위에서 옆으로 아치 다리
   suwon: { cafe: { short: '☕ 행리단길', at: [65, 43], look: [65, 57] }, yeongtong: { short: '🚇 영통역', at: [102, 45], look: [102, 57] },
     gwanggyo: { short: '🌊 광교호수공원', at: [345, 42], look: [345, 60] }, chicken: { short: '🍗 통닭거리', at: [315, 50.5], look: [300, 50.5], prop: [308, 57], dist: 9 } },
+  japan: { nikka: { short: '🥃 스스키노 닛카', at: [300, 44], look: [300, 60], dist: 20 } },
   singapore: { gardens: { short: '🌳 가든스 바이 더 베이', at: [240, 40], look: [240, 66], dist: 30 }, jewel: { short: '✈️ 쥬얼 창이', at: [90, 42], look: [90, 60], dist: 22 }, sentosa: { short: '🏖️ 센토사', at: [150, 44], look: [150, 58], dist: 20 }, f1: { short: '🏎️ F1', at: [214, 66], look: [206, 80], dist: 13 } } }[SET] || {};
 const SGBAY = new THREE.Vector3(Math.cos(300 * Math.PI / 180) * 72, 0, Math.sin(300 * Math.PI / 180) * 72), SGBAY_R = 20; // 마리나 베이 가운데·반지름
 for (const z of Object.values(KSPOTS)) { const P = ([d, r]) => new THREE.Vector3(Math.cos(d * Math.PI / 180) * r, 0, Math.sin(d * Math.PI / 180) * r), w = P(z.at), l = P(z.look); z.warp = w; z.face = Math.atan2(l.z - w.z, l.x - w.x); z.dist ??= 14; }
 if (KR) { // 제목·순간이동 버튼·뒤로 가기를 그 월드에 맞게
-  document.title = `트립꾸 ${KR} ${SG ? '크리스마스' : '겨울'} 월드`;
+  document.title = `트립꾸 ${KR} ${SG ? '크리스마스' : '겨울'} 월드`; // 일본도 겨울
   document.getElementById('title').innerHTML = `${SG ? '🎄' : '❄️'} <span class="d">트립꾸 </span>${KR} ${SG ? '크리스마스' : '겨울'} 월드`;
   document.getElementById('warp').innerHTML = Object.entries(KZONES[SET]).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('') + Object.entries(KSPOTS).filter(([, z]) => !z.hide).map(([k, z]) => `<button data-z="${k}">${z.short}</button>`).join('');
   const b = document.getElementById('back'); b.href = '../winter/'; b.textContent = '← 월드 고르기';
@@ -1240,7 +1249,7 @@ function tramModel(group, len) {
 }
 // ---------- 랜드마크 배치 (Meshy GLB 있으면 교체) ----------
 const sgBase = (c, y) => () => { const g = new THREE.Group(), l = new THREE.PointLight(c, 20, 30, 1.4); l.position.set(0, y, 9); g.add(l); return g; }; // 싱가포르: 모델은 Meshy glb, 받기 전엔 빈 자리
-const builders = { dresden: frauenkirche, prague: tyn, berlin, gwanghwamun, myeongdong, namsan, lotte, paldalmun, haenggung, hwahongmun, mbs: sgBase(0xffd8a8, 12), merlion: sgBase(0xcfe0ff, 6), clarkequay: sgBase(0xffb8d8, 6) };
+const builders = { sapporo: sgBase(0xffe0b0, 6), osaka: sgBase(0xff9ad8, 8), tokyo: sgBase(0xffb070, 10), dresden: frauenkirche, prague: tyn, berlin, gwanghwamun, myeongdong, namsan, lotte, paldalmun, haenggung, hwahongmun, mbs: sgBase(0xffd8a8, 12), merlion: sgBase(0xcfe0ff, 6), clarkequay: sgBase(0xffb8d8, 6) };
 const tickers = [];
 // 아이스링크 자리(iceRink가 채움). 이 안에서는 미끄러지듯 스케이트
 let rink = null;
@@ -1327,6 +1336,23 @@ function merlionPool(z, out, side) { // 멀라이언 입에서 베이로 뿜는 
     pos.set([S.x + dir.x * L * u + sd.x * a * u, y + b * u, S.z + dir.z * L * u + sd.z * a * u], i * 3); } geo.attributes.position.needsUpdate = true; });
   const l = new THREE.PointLight(0xbcd8ff, 18, 20, 1.4); l.position.copy(M0).addScaledVector(dir, 4).setY(5); scene.add(l);
 }
+function jewelIn(g, sz) { // 쥬얼 창이: 유리 돔을 반투명으로 + 안으로 걸어 들어감 + 가운데 레인 보텍스(천장 구멍에서 쏟아지는 빛나는 폭포)
+  g.userData.noCol = true; const R = Math.max(sz.x, sz.z) / 2, H = sz.y;
+  g.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(); m.transparent = true; m.opacity = .42; m.side = THREE.DoubleSide; m.depthWrite = false; m.emissive = new THREE.Color(0x6aa8ff); m.emissiveIntensity = .5; o.castShadow = false; });
+  const top = H * .88, wc = document.createElement('canvas'); wc.width = 64; wc.height = 128; { const x = wc.getContext('2d'); for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(${170 + Math.random() * 85 | 0},${210 + Math.random() * 45 | 0},255,${.25 + Math.random() * .6})`; x.fillRect(Math.random() * 64, Math.random() * 128, 1 + Math.random() * 2, 10 + Math.random() * 30); } }
+  const wt = new THREE.CanvasTexture(wc); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(3, 1);
+  const fallM = new THREE.MeshBasicMaterial({ map: wt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, color: 0x9ad4ff });
+  const fall = new THREE.Mesh(new THREE.CylinderGeometry(R * .09, R * .16, top, 32, 1, true), fallM); fall.position.y = top / 2; g.add(fall);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(R * .05, R * .1, top, 16, 1, true), fallM); core.position.y = top / 2; g.add(core);
+  const pool = mesh(new THREE.CircleGeometry(R * .3, 48), new THREE.MeshStandardMaterial({ color: 0x0c1838, emissive: 0x3a8aff, emissiveIntensity: 1.2, roughness: .05, metalness: .6 }), 0, .06, 0, g); pool.rotation.x = -Math.PI / 2; pool.castShadow = false;
+  const rim = mesh(new THREE.TorusGeometry(R * .3, .12, 6, 48), glow(0xbfe0ff, 2), 0, .1, 0, g); rim.rotation.x = Math.PI / 2;
+  const N = 400, pp = new Float32Array(N * 3), sp = new Float32Array(N); for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, r = R * (.05 + Math.random() * .1); pp.set([Math.cos(a) * r, Math.random() * top, Math.sin(a) * r], i * 3); sp[i] = 6 + Math.random() * 6; }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const drops = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xd8f0ff, size: .14, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(drops);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = R * (.5 + (i % 2) * .12); mesh(new THREE.SphereGeometry(.7 + (i % 3) * .25, 8, 6), M(0x1f6a4a), Math.cos(a) * r, .6 + (i % 3) * .5, Math.sin(a) * r, g); } // 안쪽 숲 계곡
+  const l = new THREE.PointLight(0x7ab8ff, 40, R * 2.4, 1.2); l.position.y = H * .35; g.add(l); let t = 0;
+  tickers.push(d => { t += d; wt.offset.y += d * 1.6; const P = pg.attributes.position.array; for (let i = 0; i < N; i++) { P[i * 3 + 1] -= sp[i] * d; if (P[i * 3 + 1] < 0) P[i * 3 + 1] = top; } pg.attributes.position.needsUpdate = true;
+    fallM.color.setHSL(.55 + .12 * Math.sin(t * .4), .7, .7); l.color.setHSL(.58 + .1 * Math.sin(t * .4), .8, .6); }); // 밤 조명 쇼처럼 색이 천천히 바뀜
+}
 function supertree(p, h, ph) { // 가든스 바이 더 베이 슈퍼트리: 철골 줄기 + 깔때기 꼭대기, 밤마다 색이 바뀜(가든 랩소디)
   const g = new THREE.Group(); g.position.copy(p); g.userData.noCol = true; scene.add(g);
   const trunk = new THREE.CylinderGeometry(.55, 1.5, h, 10, 8, true);
@@ -1345,6 +1371,25 @@ function arcStrip(r0, r1, a0, a1, mat, y = .06) { // 반지름 r0~r1, 각도 a0~
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.noCol = m.userData.noLift = true; scene.add(m); return m;
 }
+function dotonbori(z, out, side) { // 도톤보리 강: 글리코 간판 앞을 가로지르는 운하(물결이 흐름) + 에비스 다리 + 강가 네온
+  const W = 5, L = 44, c = z.pos.clone().addScaledVector(out, z.back - 7.5), g = new THREE.Group(); g.position.copy(c); g.rotation.y = Math.atan2(side.x, side.z); g.userData.noCol = g.userData.noLift = true; scene.add(g); // 안: z = 강 방향
+  const rc = document.createElement('canvas'); rc.width = 32; rc.height = 128; { const x = rc.getContext('2d'); x.fillStyle = '#0c1430'; x.fillRect(0, 0, 32, 128); for (let i = 0; i < 50; i++) { x.fillStyle = ['rgba(255,90,168,.5)', 'rgba(90,180,255,.5)', 'rgba(255,210,120,.5)'][i % 3]; x.fillRect(Math.random() * 32, Math.random() * 128, 1.5, 6 + Math.random() * 12); } }
+  const tex = new THREE.CanvasTexture(rc); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 4); tex.colorSpace = THREE.SRGBColorSpace;
+  const w = mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .9, roughness: .1, metalness: .4 }), 0, .05, 0, g); w.rotation.x = -Math.PI / 2; w.castShadow = false;
+  tickers.push(d => { tex.offset.y -= d * .12; });
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.4, .5, L), M(0x4a4d5a), s * (W / 2 + .2), .25, 0, g); // 강둑
+  const br = new THREE.Group(); g.add(br); mesh(new THREE.BoxGeometry(W + 1.2, .3, 3.2), M(0x5a5f73), 0, .45, 0, br); // 에비스 다리
+  for (const s of [-1, 1]) { mesh(new THREE.BoxGeometry(W + 1.2, .6, .12), M(0x2b2f45, { metalness: .6 }), 0, .9, s * 1.5, br); for (let i = -2; i <= 2; i++) mesh(new THREE.SphereGeometry(.12, 8, 6), glow(0xffd58a, 2.2), i * 1.4, 1.3, s * 1.5, br); }
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const n = mesh(new THREE.BoxGeometry(.2, 1.6 + (i % 3) * .5, .9), glow([0xff5aa8, 0x5ab4ff, 0xffd84a, 0xa05aff][(i + (s > 0 ? 2 : 0)) % 4], 1.8), s * (W / 2 + 1.4), 2.4, -L / 2 + 5 + i * 7, g); } // 강가 네온 간판
+  const l = new THREE.PointLight(0xff9ad8, 16, 22, 1.4); l.position.set(0, 4, 0); g.add(l);
+}
+if (JP) { // 배경: 불 켜진 빌딩숲
+  const c = document.createElement('canvas'); c.width = 32; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 32, 64);
+  for (let r = 0; r < 16; r++) for (let k = 0; k < 4; k++) if (Math.random() < .5) { x.fillStyle = Math.random() < .7 ? '#ffe0b0' : '#ffb8d8'; x.fillRect(k * 8 + 2, r * 4 + 1, 4, 2); }
+  const N = 70, city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1c2238, emissive: 0xffffff, emissiveMap: new THREE.CanvasTexture(c), emissiveIntensity: .7 }), N), o = new THREE.Object3D();
+  for (let i = 0; i < N; i++) { const a = i / N * 6.283, r = 84 + Math.random() * 8, h = 8 + Math.random() * 22; o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.scale.set(4 + Math.random() * 5, h, 4 + Math.random() * 4); o.rotation.y = -a; o.updateMatrix(); city.setMatrixAt(i, o.matrix); }
+  city.userData.noCol = city.userData.noLift = true; scene.add(city);
+}
 if (SG) {
   const D = Math.PI / 180, at = (a, r, y = 0) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
   const waterM = M(0x0c1838, { roughness: .05, metalness: .7, emissive: 0x16408a, emissiveIntensity: .8 });
@@ -1362,11 +1407,40 @@ if (SG) {
     const sky = new THREE.Mesh(new THREE.TorusGeometry(6.5, .18, 6, 48, Math.PI * 1.3), new THREE.MeshStandardMaterial({ color: 0x2a2238, emissive: 0xffd58a, emissiveIntensity: .8 })); sky.position.copy(C).setY(9.5); sky.rotation.x = Math.PI / 2; sky.userData.noCol = true; scene.add(sky);
     for (const [u, v, s] of [[-17, 8, 7], [17, 8, 6]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9ac8ff, transparent: true, opacity: .35, metalness: .5, roughness: .1, emissive: 0x2a4a9a, emissiveIntensity: .6 })); d.scale.y = .55; d.position.copy(C).addScaledVector(tg, u).addScaledVector(og, v); scene.add(d); addCol(d.position.x, d.position.z, s * .9); }
     const gl = new THREE.PointLight(0xc08aff, 20, 30, 1.2); gl.position.copy(C).setY(6); scene.add(gl); }
+  // 가든스 ↔ 마리나베이샌즈 다리: 물길 위 LED 아치 다리(걸어서 건넘)
+  { const A = at(263 * D, 57), B = at(249 * D, 59), L = A.distanceTo(B) + 4, dir = B.clone().sub(A).normalize(), g = new THREE.Group(); g.position.copy(A).add(B).multiplyScalar(.5); g.rotation.y = Math.atan2(dir.x, dir.z); g.userData.noCol = g.userData.noLift = true; scene.add(g); // 안: z = 다리 방향
+    const ch = mesh(new THREE.PlaneGeometry(22, 7), waterM, 0, .04, 0, g); ch.rotation.x = -Math.PI / 2; ch.castShadow = false;
+    mesh(new THREE.BoxGeometry(3, .25, L), M(0x8a90a8, { roughness: .6 }), 0, .14, 0, g);
+    for (const sx of [-1.4, 1.4]) mesh(new THREE.BoxGeometry(.08, .9, L), new THREE.MeshStandardMaterial({ color: 0x9ac8ff, transparent: true, opacity: .35, emissive: 0x4a8aff, emissiveIntensity: .6 }), sx, .7, 0, g);
+    const ribs = []; for (let k = 0; k <= 10; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(2.1, .07, 6, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x2a2238, emissive: 0xffffff, emissiveIntensity: 1.6 })); r.position.set(0, .2, -L / 2 + k * L / 10); r.rotation.z = k * .3; g.add(r); ribs.push(r); }
+    let t = 0; tickers.push(d => { t += d; ribs.forEach((r, k) => r.material.emissive.setHSL((t * .15 + k * .07) % 1, .8, .55)); }); }
+  // 싱가포르 플라이어: F1 서킷 옆 대관람차(천천히 돎, 캐빈은 늘 똑바로)
+  { const g = new THREE.Group(); g.position.copy(at(189 * D, 86)); g.lookAt(0, 0, 0); g.userData.noLift = true; scene.add(g);
+    const HY = 12, RW = 9.5, leg = M(0xd8dce8, { metalness: .5, roughness: .4 });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const m = mesh(new THREE.CylinderGeometry(.22, .3, HY / Math.cos(.32), 8), leg, sx * HY * Math.tan(.32) / 2, HY / 2, sz * 1.2, g); m.rotation.z = -sx * .32; }
+    mesh(new THREE.BoxGeometry(14, 2.6, 5), M(0x2a3050, { emissive: 0x6a8aff, emissiveIntensity: .35 }), 0, 1.3, 0, g); // 터미널 건물
+    const W = new THREE.Group(); W.position.y = HY; W.userData.noCol = true; g.add(W);
+    const rimM = new THREE.MeshStandardMaterial({ color: 0x2a2238, emissive: 0xffffff, emissiveIntensity: 1.4 });
+    W.add(new THREE.Mesh(new THREE.TorusGeometry(RW, .14, 6, 72), rimM)); W.add(new THREE.Mesh(new THREE.TorusGeometry(RW - .5, .06, 6, 72), rimM));
+    for (let k = 0; k < 24; k++) { const s = mesh(new THREE.BoxGeometry(.05, RW, .05), leg, 0, 0, 0, W); s.rotation.z = k / 24 * 6.283; s.translateY(RW / 2); }
+    mesh(new THREE.CylinderGeometry(.5, .5, 1.6, 12), leg, 0, 0, 0, W).rotation.x = Math.PI / 2;
+    const cabs = []; for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283, c = mesh(new THREE.CapsuleGeometry(.42, .9, 4, 8), new THREE.MeshStandardMaterial({ color: 0xcfe0ff, transparent: true, opacity: .7, emissive: 0xffe0b0, emissiveIntensity: .8 }), Math.cos(a) * (RW + .6), Math.sin(a) * (RW + .6), 0, W); c.rotation.z = Math.PI / 2; cabs.push(c); }
+    const fl = new THREE.PointLight(0xb8c8ff, 18, 30, 1.3); fl.position.set(0, HY, 3); g.add(fl);
+    let t = 0; tickers.push(d => { t += d; W.rotation.z += d * .04; cabs.forEach(c => c.rotation.z = Math.PI / 2 - W.rotation.z); rimM.emissive.setHSL((t * .05) % 1, .7, .6); }); }
+  // 가든스 둘레 열대 숲(인스턴스로 가볍게): 슈퍼트리·돔·다리·정면 길은 비움
+  { const gz = KSPOTS.gardens, ga = gz.look[0] * D, C = at(ga, gz.look[1]), tg = new THREE.Vector3(-Math.sin(ga), 0, Math.cos(ga)), og = new THREE.Vector3(Math.cos(ga), 0, Math.sin(ga));
+    const N = 260, trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .26, 1, 6), M(0x5a4030), N), crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), M(0xffffff, { flatShading: true, emissive: 0x0c3a2c, emissiveIntensity: .6 }), N), o = new THREE.Object3D(), col = new THREE.Color();
+    let n = 0; for (let tries = 0; n < N && tries < 3000; tries++) { const u = -24 + Math.random() * 44, v = -12 + Math.random() * 34, p = C.clone().addScaledVector(tg, u).addScaledVector(og, v), d = (Math.atan2(p.z, p.x) / D + 360) % 360, r = Math.hypot(p.x, p.z);
+      if (Math.hypot(u, v * 1.1) < 13 || Math.hypot(u + 17, v - 8) < 8.5 || Math.hypot(u - 17, v - 8) < 8 || (v < 2 && Math.abs(u) < 9) || d > 252 || d < 226 || r < 50 || r > 96) continue;
+      const h = 2 + Math.random() * 3, s = 1.1 + Math.random() * 1.4; o.position.set(p.x, h / 2, p.z); o.scale.set(1, h, 1); o.rotation.set(0, 0, 0); o.updateMatrix(); trunk.setMatrixAt(n, o.matrix);
+      o.position.y = h + s * .6; o.scale.set(s, s * .8, s); o.rotation.y = Math.random() * 6; o.updateMatrix(); crown.setMatrixAt(n, o.matrix); crown.setColorAt(n, col.setHSL(.4 + Math.random() * .1, .5, .26 + Math.random() * .14)); n++; }
+    trunk.count = crown.count = n; for (const m of [trunk, crown]) { m.castShadow = true; m.userData.noCol = m.userData.noLift = true; scene.add(m); }
+    for (let i = 0; i < 10; i++) { const fl = new THREE.PointLight(i % 2 ? 0xffc8f0 : 0xa8d8ff, 6, 10, 1.6), p = C.clone().addScaledVector(tg, -18 + i * 4).addScaledVector(og, 16 + (i % 3) * 3); fl.position.copy(p).setY(3); scene.add(fl); } }
   // 빌딩숲: 베이 건너편은 더 멀리
   const c = document.createElement('canvas'); c.width = 32; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 32, 64);
   for (let r = 0; r < 16; r++) for (let k = 0; k < 4; k++) if (Math.random() < .5) { x.fillStyle = Math.random() < .7 ? '#ffe0b0' : '#bcd4ff'; x.fillRect(k * 8 + 2, r * 4 + 1, 4, 2); }
   const N = 80, city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1c2238, emissive: 0xffffff, emissiveMap: new THREE.CanvasTexture(c), emissiveIntensity: .7 }), N), o = new THREE.Object3D();
-  for (let i = 0; i < N; i++) { const a = i / N * 6.283, inBay = Math.abs(a - 300 * D) < 30 * D; if (Math.abs(a - 210 * D) < 16 * D) { o.scale.set(0, 0, 0); o.updateMatrix(); city.setMatrixAt(i, o.matrix); continue; } const r = (inBay ? 100 : 82) + Math.random() * 9, h = 10 + Math.random() * (inBay ? 34 : 22);
+  for (let i = 0; i < N; i++) { const a = i / N * 6.283, inBay = Math.abs(a - 300 * D) < 30 * D; if (a > 176 * D && a < 228 * D) { o.scale.set(0, 0, 0); o.updateMatrix(); city.setMatrixAt(i, o.matrix); continue; } const r = (inBay ? 100 : 82) + Math.random() * 9, h = 10 + Math.random() * (inBay ? 34 : 22);
     o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.scale.set(4 + Math.random() * 5, h, 4 + Math.random() * 4); o.rotation.y = -a; o.updateMatrix(); city.setMatrixAt(i, o.matrix); }
   city.userData.noCol = city.userData.noLift = true; scene.add(city);
   // F1 야간 서킷: 타원 트랙(연석 빨강·하양) + 밝은 조명탑 + 관람석 + 경주차(Meshy racecar.glb)
@@ -1399,7 +1473,7 @@ const signTex = t => { const c = document.createElement('canvas'); c.width = 512
   x.fillStyle = '#c8202a'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#ffd84a'; x.lineWidth = 8; x.strokeRect(6, 6, 500, 116);
   x.fillStyle = '#fff'; x.font = `900 80px ${getComputedStyle(document.body).fontFamily}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 256, 68);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
-for (const [k, f, h, w, s, sign, dr, flip] of SET === 'seoul' ? [['seoulst', 'oldseoulst', 10, 0, -11], ['seoulst', 'newseoulst', 0, 18, 11]] : SG ? [['jewel', 'jewel', 13], ['sentosa', 'sentosa', 0, 22]] : SET !== 'suwon' ? [] : [['cafe', 'cafestreet', 7.5], ['cafe', 'cafestreet', 7.5, 0, -11], ['cafe', 'cafestreet', 7.5, 0, 11], ['yeongtong', 'yeongtong', 5.5], ['gwanggyo', 'gwanggyo', 0, 20],
+for (const [k, f, h, w, s, sign, dr, flip] of SET === 'seoul' ? [['seoulst', 'oldseoulst', 10, 0, -11], ['seoulst', 'newseoulst', 0, 18, 11]] : SG ? [['jewel', 'jewel', 13], ['sentosa', 'sentosa', 0, 22]] : JP ? [['nikka', 'nikka', 14]] : SET !== 'suwon' ? [] : [['cafe', 'cafestreet', 7.5], ['cafe', 'cafestreet', 7.5, 0, -11], ['cafe', 'cafestreet', 7.5, 0, 11], ['yeongtong', 'yeongtong', 5.5], ['gwanggyo', 'gwanggyo', 0, 20],
   ['chicken', 'chicken1', 7, 0, -4.5, '용성통닭'], ['chicken', 'chicken1', 7, 0, 4.5, '진미통닭'], ['chicken', 'chicken', 7.5, 0, 0, '', -12, true]]) { // 통닭거리: 집 두 채(간판만 다르게) + 길 건너 마주 보는 치킨집 세 칸
   const z = KSPOTS[k], [d0, r0] = z.prop || z.look, a = d0 * Math.PI / 180, p = new THREE.Vector3(Math.cos(a) * (r0 + (dr || 0)), 0, Math.sin(a) * (r0 + (dr || 0)));
   if (s) p.add(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(s));
@@ -1408,7 +1482,7 @@ for (const [k, f, h, w, s, sign, dr, flip] of SET === 'seoul' ? [['seoulst', 'ol
   loader.load(`models/${f}.glb`, gl => { const m = gl.scene, s0 = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
     m.scale.setScalar(w ? w / Math.max(s0.x, s0.z) : h / s0.y); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z);
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.userData.glb = true; const mt = o.material; if (mt?.map) { mt.emissive = new THREE.Color(0xfff0dc); mt.emissiveMap = mt.map; mt.emissiveIntensity = .35; mt.metalness = 0; } });
-    const g = new THREE.Group(); g.add(m); g.position.copy(p); g.lookAt(0, 0, 0); if (flip) g.rotateY(Math.PI); scene.add(g);
+    const g = new THREE.Group(); g.add(m); g.position.copy(p); g.lookAt(0, 0, 0); if (flip) g.rotateY(Math.PI); scene.add(g); if (f === 'jewel') jewelIn(g, b.getSize(new THREE.Vector3()));
     if (sign) { const sz = b.getSize(new THREE.Vector3()), sw = sz.x * SIGN.w, v = new THREE.Vector3(); let zf = -1e9; g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert();
       m.traverse(o => { if (!o.isMesh) return; const ps = o.geometry.attributes.position; for (let i = 0; i < ps.count; i++) { v.fromBufferAttribute(ps, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (Math.abs(v.y - SIGN.y * sz.y) < sz.y * .04 && Math.abs(v.x) < sz.x * .3) zf = Math.max(zf, v.z); } }); // 간판 높이에서 가장 앞면
       mesh(new THREE.PlaneGeometry(sw, sw / 4), new THREE.MeshStandardMaterial({ map: signTex(sign), emissive: 0xffffff, emissiveMap: signTex(sign), emissiveIntensity: .8 }), 0, SIGN.y * sz.y, zf + .03, g); }
@@ -1797,7 +1871,7 @@ for (let i = 0; i < 90; i++) {
   const a = Math.random() * 6.28, r = 68 + Math.random() * 22, x = Math.cos(a) * r, z = Math.sin(a) * r, s = .8 + Math.random() * 1.2;
   { const [u, v] = toUV(x, z); if (u > 6 && Math.abs(v) < 46 || u > KB.river0 - 3 && u < KB.river1 + 3) continue; } // 강 위에는 심지 않음
   if (LAKE && Math.hypot(x - LAKE.x, z - LAKE.z) < 21) continue; // 광교 호수·산책로 위에도
-  if (SG) { const d = ((a * 180 / Math.PI) + 360) % 360; if (d > 225 || d < 65 || Math.abs(d - 210) < 20) continue; // 싱가포르: 베이·F1 위는 비우고, 소나무 대신 야자수
+  if (SG) { const d = ((a * 180 / Math.PI) + 360) % 360; if (d > 225 || d < 65 || Math.abs(d - 205) < 27) continue; // 싱가포르: 베이·F1 위는 비우고, 소나무 대신 야자수
     const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); g.rotation.y = a * 7; scene.add(g); forest.push(g);
     for (let k = 0; k < 6; k++) mesh(new THREE.CylinderGeometry(.22 - k * .02, .26 - k * .02, 1.1, 7), M(0x6a4a35), k * .12, .55 + k * 1.05, 0, g).rotation.z = -.1;
     for (let k = 0; k < 7; k++) { const l = new THREE.Group(); l.position.set(.75, 6.6, 0); l.rotation.y = k / 7 * 6.283; g.add(l); mesh(new THREE.ConeGeometry(.5, 3.4, 4), M(0x1f6a4a), 0, 0, 1.5, l).rotation.set(Math.PI / 2 + .45, 0, 0); }
@@ -1916,7 +1990,7 @@ const FAMILY = [
 
 // ---------- 시간·날씨: 🌙 겨울밤(항상 밤 + 눈) / 🕒 실제 시간(현지 시각 하늘 + 그 도시 실제 날씨) ----------
 const TZ = EU ? 'Europe/Berlin' : 'Asia/Seoul';
-const CITY = KR ? Object.fromEntries(Object.keys(ZONES).map(k => [k, SET === 'seoul' ? { name: '서울', lat: 37.566, lon: 126.978 } : SG ? { name: '싱가포르', lat: 1.283, lon: 103.86 } : { name: '수원', lat: 37.28, lon: 127.015 }])) : { dresden: { name: '드레스덴', lat: 51.05, lon: 13.74 }, prague: { name: '프라하', lat: 50.087, lon: 14.421 }, berlin: { name: '베를린', lat: 52.516, lon: 13.378 } };
+const CITY = KR ? Object.fromEntries(Object.keys(ZONES).map(k => [k, JP ? { sapporo: { name: '삿포로', lat: 43.062, lon: 141.354 }, osaka: { name: '오사카', lat: 34.669, lon: 135.501 }, tokyo: { name: '도쿄', lat: 35.659, lon: 139.745 } }[k] : SET === 'seoul' ? { name: '서울', lat: 37.566, lon: 126.978 } : SG ? { name: '싱가포르', lat: 1.283, lon: 103.86 } : { name: '수원', lat: 37.28, lon: 127.015 }])) : { dresden: { name: '드레스덴', lat: 51.05, lon: 13.74 }, prague: { name: '프라하', lat: 50.087, lon: 14.421 }, berlin: { name: '베를린', lat: 52.516, lon: 13.378 } };
 let MODE = (() => { try { return localStorage.getItem('tk-world-mode') || 'night'; } catch { return 'night'; } })();
 const W = {}; // 도시별 날씨 {t, kind}
 const WX = { clear: '맑음', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈' };
@@ -2221,14 +2295,14 @@ function ride(k) {
 }
 tramBtn.onclick = () => tramNear && askRide(tramNear.key);
 // 🚇 영통역: 계단 입구로 들어가면 지하철을 타고 다른 지역(다른 월드)이나 수원 다른 곳으로
-const METRO = KR ? (([d, r]) => new THREE.Vector3(Math.cos(d * Math.PI / 180) * r, 0, Math.sin(d * Math.PI / 180) * r))((KSPOTS.yeongtong || KSPOTS.seoulst || KSPOTS.jewel).look) : null; let metroIn = false; // 수원 영통역 · 서울 서울역 · 싱가포르 쥬얼 창이(비행기)
+const METRO = KR ? (([d, r]) => new THREE.Vector3(Math.cos(d * Math.PI / 180) * r, 0, Math.sin(d * Math.PI / 180) * r))((KSPOTS.yeongtong || KSPOTS.seoulst || KSPOTS.jewel || { look: [0, 999] }).look) : null; let metroIn = false; // 수원 영통역 · 서울 서울역 · 싱가포르 쥬얼 창이(비행기)
 const TRAIN = SG ? '✈️' : SET === 'seoul' ? '🚆' : '🚇';
 function metroGo(label, fn) { rideBox.hidden = true; fadeEl.textContent = TRAIN + ' ' + label + ' 가는 중…'; fadeEl.classList.add('on'); setTimeout(fn, 1500); }
 function askMetro() {
   rideBox.querySelector('b').textContent = SG ? '✈️ 창이공항에서 어디로 날아갈까요?' : SET === 'seoul' ? '🚆 서울역에서 기차 타고 어디 갈까요?' : '🚇 지하철 타고 어디 갈까요?'; const span = rideBox.querySelector('span'); span.textContent = '';
   const world = (label, set) => () => metroGo(label, () => { const q = new URLSearchParams(location.search); set ? q.set('set', set) : q.delete('set'); location.search = q.toString(); });
   const add = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; span.append(b); };
-  if (SET !== 'suwon') add('🏯 수원', world('수원', 'suwon')); if (SET !== 'seoul') add('🏙️ 서울', world('서울', 'seoul')); if (!SG) add('🇸🇬 싱가포르', world('싱가포르', 'singapore')); add('🎄 유럽 마켓', world('유럽', ''));
+  if (SET !== 'suwon') add('🏯 수원', world('수원', 'suwon')); if (SET !== 'seoul') add('🏙️ 서울', world('서울', 'seoul')); if (!SG) add('🇸🇬 싱가포르', world('싱가포르', 'singapore')); if (!JP) add('🇯🇵 일본', world('일본', 'japan')); add('🎄 유럽 마켓', world('유럽', ''));
   for (const [k, z] of Object.entries(ZONES)) add(z.short, () => metroGo(z.short.replace(/^\S+ /, ''), () => { goZone(k); setTimeout(() => fadeEl.classList.remove('on'), 500); }));
   rideBox.hidden = false;
 }
